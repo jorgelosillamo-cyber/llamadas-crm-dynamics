@@ -1,0 +1,61 @@
+package crm.llamadas.core
+
+import java.text.Normalizer
+
+/**
+ * Convierte las filas del Excel exportado desde Dynamics (o cualquier Excel/CSV
+ * con cabeceras) en contactos. Detecta las columnas por su nombre.
+ */
+object ContactsParser {
+
+    data class Result(val contacts: List<Contact>, val nameColumn: String?, val phoneColumns: List<String>)
+
+    private fun key(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}"), "").lowercase().trim()
+
+    private val phoneWords = listOf("telefono", "movil", "phone", "mobile", "celular", "tel.", "tlf", "whatsapp")
+    private val excludeWords = listOf("fax", "no modificar", "do not modify", "preferido", "preferred", "contactar", "allow")
+
+    fun parse(rows: List<List<String>>): Result {
+        // La cabecera es la primera fila (de las 10 primeras) que tenga alguna columna de teléfono
+        val headerIdx = rows.take(10).indexOfFirst { r -> r.any { isPhoneHeader(it) } }
+        require(headerIdx >= 0) { "No encuentro ninguna columna de teléfono o móvil en el Excel" }
+        val header = rows[headerIdx].map { key(it) }
+
+        val phoneCols = header.indices.filter { isPhoneHeader(rows[headerIdx][it]) }
+        fun col(vararg names: String) = names.firstNotNullOfOrNull { n -> header.indexOfFirst { it == n }.takeIf { it >= 0 } }
+        fun colContains(vararg names: String) = names.firstNotNullOfOrNull { n ->
+            header.indexOfFirst { it.contains(n) && !it.contains("no modificar") }.takeIf { it >= 0 }
+        }
+
+        val first = col("nombre", "first name")
+        val last = col("apellidos", "apellido", "last name")
+        // "Nombre" solo vale como nombre completo si no hay columna de apellidos
+        val fullName = col("nombre completo", "full name", "nombre y apellidos", "contacto")
+            ?: if (last == null) col("name", "nombre") else null
+        val email = colContains("correo electronico", "email", "e-mail", "correo")
+        val company = col("nombre de la cuenta", "cuenta", "empresa", "compania", "company name", "account name", "company")
+        val id = header.indexOfFirst { it.startsWith("(no modificar)") && (it.endsWith("contacto") || it.endsWith("contact")) }
+            .takeIf { it >= 0 }
+
+        val contacts = rows.drop(headerIdx + 1).mapNotNull { r ->
+            fun cell(i: Int?) = i?.let { r.getOrNull(it) }?.trim().orEmpty()
+            val name = cell(fullName).ifEmpty { listOf(cell(first), cell(last)).filter { it.isNotEmpty() }.joinToString(" ") }
+            val phones = phoneCols.map { cell(it) }.filter { it.isNotEmpty() }
+            if (phones.isEmpty()) return@mapNotNull null
+            Contact(
+                fullName = name.ifEmpty { phones.first() },
+                phones = phones,
+                email = cell(email).ifEmpty { null },
+                company = cell(company).ifEmpty { null },
+                crmId = cell(id).ifEmpty { null },
+            )
+        }
+        return Result(contacts, fullName?.let { rows[headerIdx][it] }, phoneCols.map { rows[headerIdx][it] })
+    }
+
+    private fun isPhoneHeader(h: String): Boolean {
+        val k = key(h)
+        return phoneWords.any { k.contains(it) } && excludeWords.none { k.contains(it) }
+    }
+}
