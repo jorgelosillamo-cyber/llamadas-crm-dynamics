@@ -11,15 +11,23 @@ android {
         applicationId = "crm.llamadas.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        // Clave fija (repositorio privado) para que cada versión nueva se instale encima de la anterior.
+        create("fija") {
+            storeFile = file("llamadascrm.jks")
+            storePassword = "llamadascrm"
+            keyAlias = "llamadascrm"
+            keyPassword = "llamadascrm"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Firmado con la clave de depuración para poder instalar el APK directamente.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fija")
         }
     }
     compileOptions {
