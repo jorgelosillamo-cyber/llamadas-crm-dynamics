@@ -12,6 +12,7 @@ exportado de Microsoft Dynamics 365 y genera un Excel de actividades
 3. Elige desde qué fecha y qué tipos de llamada (salientes, entrantes, perdidas).
 4. Opcional: en WhatsApp, abre un chat › Más › **Exportar chat** › Sin archivos y
    compártelo con *Llamadas CRM*. Se crea una actividad por día de conversación.
+   Se pueden elegir o compartir hasta 30 chats de golpe.
 5. **Generar Excel de actividades** y súbelo en Dynamics: Configuración ›
    Administración de datos › Importaciones › Importar datos, tipo de registro *Llamada de teléfono*.
 

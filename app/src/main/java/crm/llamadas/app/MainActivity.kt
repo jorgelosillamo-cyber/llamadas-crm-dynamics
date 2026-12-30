@@ -45,6 +45,8 @@ import java.util.zip.ZipInputStream
 
 class MainActivity : AppCompatActivity() {
 
+    companion object { const val MAX_CHATS = 30 }
+
     private val prefs by lazy { getSharedPreferences("config", MODE_PRIVATE) }
     private val store by lazy { CrmStore(this) }
     private val notes by lazy { NotesStore(this) }
@@ -88,8 +90,8 @@ class MainActivity : AppCompatActivity() {
         }
         updateAfterCallInfo()
     }
-    private val pickChat = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { importWhatsAppChat(it) }
+    private val pickChat = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) importChats(uris.map { it to null })
     }
     private val requestCallLog = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) generate() else toast("Sin permiso para leer el registro de llamadas")
@@ -185,7 +187,7 @@ class MainActivity : AppCompatActivity() {
         waInfo = TextView(this).apply {
             text = "En WhatsApp: abre el chat › Más › Exportar chat › Sin archivos › compártelo con Llamadas CRM, o guárdalo y elígelo aquí."
         }.also { root.addView(it) }
-        button("Añadir chat exportado (.txt o .zip)") { pickChat.launch(arrayOf("text/plain", "application/zip", "*/*")) }
+        button("Añadir chats exportados (.txt o .zip, hasta $MAX_CHATS)") { pickChat.launch(arrayOf("text/plain", "application/zip", "*/*")) }
 
         title("4. Excel para Dynamics")
         authorField = EditText(this).apply {
@@ -297,82 +299,127 @@ class MainActivity : AppCompatActivity() {
     // ---------- WhatsApp ----------
 
     private fun handleShareIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
-        }
-        if (uri != null) {
-            importWhatsAppChat(uri, intent.getStringExtra(Intent.EXTRA_SUBJECT))
-        } else {
-            intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
-                importWhatsAppText(it, intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: "")
+        when (intent?.action) {
+            Intent.ACTION_SEND -> {
+                val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+                if (uri != null) {
+                    importChats(listOf(uri to subject))
+                } else {
+                    intent.getStringExtra(Intent.EXTRA_TEXT)?.let { importChatTexts(listOf(it to (subject ?: ""))) }
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val uris: List<Uri> = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION") intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }.orEmpty()
+                if (uris.isNotEmpty()) importChats(uris.map { it to null })
             }
         }
+        // Para que al girar la pantalla no se vuelva a importar
+        intent?.action = Intent.ACTION_MAIN
     }
 
-    private fun importWhatsAppChat(uri: Uri, subject: String? = null) {
+    /** Lee el texto de un chat exportado (.txt o el .zip que genera WhatsApp). */
+    private fun readChat(uri: Uri, subject: String?): Pair<String, String>? {
         val name = subject ?: displayName(uri)
-        val bytes = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrElse {
-            toast("No se pudo abrir el chat: ${it.message}"); return
-        }
-        var text: String? = null
-        var innerName = name
+        val bytes = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrNull() ?: return null
         if (bytes.size > 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 while (true) {
                     val e = zip.nextEntry ?: break
                     if (e.name.endsWith(".txt", ignoreCase = true)) {
-                        text = zip.readBytes().toString(Charsets.UTF_8)
-                        if (!e.name.startsWith("_chat")) innerName = e.name
-                        break
+                        val inner = if (!e.name.startsWith("_chat")) e.name else name
+                        return zip.readBytes().toString(Charsets.UTF_8) to inner.ifEmpty { name }
                     }
                 }
             }
-        } else {
-            text = bytes.toString(Charsets.UTF_8)
+            return null
         }
-        val t = text ?: run { toast("No encuentro el texto del chat en el archivo"); return }
-        importWhatsAppText(t, innerName.ifEmpty { name })
+        return bytes.toString(Charsets.UTF_8) to name
     }
 
-    private fun importWhatsAppText(text: String, fileName: String) {
+    private fun importChats(items: List<Pair<Uri, String?>>) {
+        if (items.size > MAX_CHATS) toast("Se cargan los primeros $MAX_CHATS chats de ${items.size}")
+        val texts = ArrayList<Pair<String, String>>()
+        var unreadable = 0
+        for ((uri, subject) in items.take(MAX_CHATS)) {
+            readChat(uri, subject)?.let { texts.add(it) } ?: unreadable++
+        }
+        importChatTexts(texts, unreadable)
+    }
+
+    private class PendingChat(val messages: List<WhatsAppChatParser.Message>, val senders: List<String>, val chatName: String?)
+
+    private fun importChatTexts(texts: List<Pair<String, String>>, unreadable: Int = 0) {
         if (contacts.isEmpty()) { toast("Importa primero el Excel de contactos"); return }
-        val messages = WhatsAppChatParser.parse(text)
-        if (messages.isEmpty()) { toast("No he reconocido mensajes en ese chat"); return }
-        val chatName = WhatsAppChatParser.nameFromFileName(fileName)
-        val senders = messages.map { it.sender }.distinct()
-        val candidates = listOfNotNull(chatName) + senders
-        val found = WhatsAppChatParser.findContact(candidates, contacts, matcher)
-        if (found != null) {
-            val sender = senders.firstOrNull { matcher.find(it) == found || it.equals(found.fullName, true) }
-                ?: WhatsAppChatParser.guessContactSender(messages, chatName) ?: senders.first()
-            addWhatsApp(messages, found, sender)
-        } else {
-            askContactFor(messages, senders, chatName)
-        }
-    }
-
-    private fun askContactFor(messages: List<WhatsAppChatParser.Message>, senders: List<String>, chatName: String?) {
-        val sorted = contacts.sortedBy { it.fullName.lowercase() }
-        AlertDialog.Builder(this)
-            .setTitle("¿Qué contacto es \"${chatName ?: senders.joinToString(" / ")}\"?")
-            .setItems(sorted.map { it.fullName + (it.company?.let { c -> " · $c" } ?: "") }.toTypedArray()) { _, i ->
-                val contact = sorted[i]
-                if (senders.size <= 1) {
-                    addWhatsApp(messages, contact, senders.firstOrNull() ?: "")
-                } else {
-                    AlertDialog.Builder(this).setTitle("¿Cuál es ${contact.fullName} en el chat?")
-                        .setItems(senders.toTypedArray()) { _, j -> addWhatsApp(messages, contact, senders[j]) }
-                        .show()
-                }
+        var failed = unreadable
+        val added = ArrayList<String>()
+        var days = 0
+        val pending = ArrayList<PendingChat>()
+        for ((text, fileName) in texts) {
+            val messages = WhatsAppChatParser.parse(text)
+            if (messages.isEmpty()) { failed++; continue }
+            val chatName = WhatsAppChatParser.nameFromFileName(fileName)
+            val senders = messages.map { it.sender }.distinct()
+            val found = WhatsAppChatParser.findContact(listOfNotNull(chatName) + senders, contacts, matcher)
+            if (found != null) {
+                val sender = senders.firstOrNull { matcher.find(it) == found || it.equals(found.fullName, true) }
+                    ?: WhatsAppChatParser.guessContactSender(messages, chatName) ?: senders.first()
+                days += addWhatsApp(messages, found, sender)
+                added.add(found.fullName)
+            } else {
+                pending.add(PendingChat(messages, senders, chatName))
             }
-            .setNegativeButton("Cancelar", null)
+        }
+        val summary = buildString {
+            if (added.isNotEmpty()) append("${added.size} chats reconocidos ($days días de conversación desde el ${since.format(dayFmt)}): ${added.joinToString(", ")}.")
+            if (pending.isNotEmpty()) append("\n\n${pending.size} chats sin contacto reconocido: te preguntaré uno a uno.")
+            if (failed > 0) append("\n\n$failed archivos no parecen chats exportados de WhatsApp.")
+        }.trim()
+        if (texts.size + unreadable <= 1 && pending.size == 1) { askNext(pending); return }
+        if (texts.size + unreadable <= 1 && added.size == 1) { toast(summary); return }
+        AlertDialog.Builder(this).setTitle("Chats de WhatsApp")
+            .setMessage(summary.ifEmpty { "No se ha cargado ningún chat." })
+            .setPositiveButton("Aceptar") { _, _ -> askNext(pending) }
+            .setCancelable(false)
             .show()
     }
 
-    private fun addWhatsApp(messages: List<WhatsAppChatParser.Message>, contact: Contact, sender: String) {
+    /** Pregunta el contacto de los chats no reconocidos, de uno en uno. */
+    private fun askNext(queue: MutableList<PendingChat>) {
+        val chat = queue.removeFirstOrNull() ?: return
+        val sorted = contacts.sortedBy { it.fullName.lowercase() }
+        val left = if (queue.isNotEmpty()) " (quedan ${queue.size})" else ""
+        AlertDialog.Builder(this)
+            .setTitle("¿Qué contacto es \"${chat.chatName ?: chat.senders.joinToString(" / ")}\"?$left")
+            .setItems(sorted.map { it.fullName + (it.company?.let { c -> " · $c" } ?: "") }.toTypedArray()) { _, i ->
+                val contact = sorted[i]
+                if (chat.senders.size <= 1) {
+                    addWhatsApp(chat.messages, contact, chat.senders.firstOrNull() ?: "")
+                    askNext(queue)
+                } else {
+                    AlertDialog.Builder(this).setTitle("¿Cuál es ${contact.fullName} en el chat?")
+                        .setItems(chat.senders.toTypedArray()) { _, j ->
+                            addWhatsApp(chat.messages, contact, chat.senders[j]); askNext(queue)
+                        }
+                        .setCancelable(false)
+                        .show()
+                }
+            }
+            .setNegativeButton("Saltar este chat") { _, _ -> askNext(queue) }
+            .setCancelable(false)
+            .show()
+    }
+
+    /** Añade las conversaciones del chat y devuelve cuántos días se han añadido. */
+    private fun addWhatsApp(messages: List<WhatsAppChatParser.Message>, contact: Contact, sender: String): Int {
         val sinceTime = sinceExact?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) }
             ?: since.atStartOfDay()
         val acts = WhatsAppChatParser.toActivities(messages.filter { !it.time.isBefore(sinceTime) }, contact, sender)
@@ -380,7 +427,7 @@ class MainActivity : AppCompatActivity() {
         whatsAppActivities.addAll(acts)
         waInfo.text = "Chats de WhatsApp añadidos: ${whatsAppActivities.size} días de conversación " +
             "(${whatsAppActivities.map { it.regarding }.distinct().joinToString(", ")}). Se incluirán en el próximo Excel."
-        toast("${acts.size} días de conversación con ${contact.fullName} desde el ${since.format(dayFmt)}")
+        return acts.size
     }
 
     // ---------- Registro de llamadas y Excel ----------
