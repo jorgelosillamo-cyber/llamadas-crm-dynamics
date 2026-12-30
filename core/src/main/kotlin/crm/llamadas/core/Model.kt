@@ -16,6 +16,10 @@ data class Contact(
     val phoneLabels: List<String> = emptyList(),
     /** true si es un Cliente (empresa) y no un Contacto (persona). */
     val isCompany: Boolean = false,
+    /** Nombre exactamente como está en Dynamics (con "..", etc.): es el que busca la importación. */
+    val crmName: String? = null,
+    /** false si otro registro del Excel tiene el mismo nombre (Dynamics no sabría a cuál asignarlo). */
+    val crmNameUnique: Boolean = true,
 )
 
 enum class CallType { INCOMING, OUTGOING, MISSED, REJECTED, OTHER }

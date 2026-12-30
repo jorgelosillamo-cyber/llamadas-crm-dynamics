@@ -45,7 +45,7 @@ object ContactsParser {
         val id = header.indexOfFirst { it.startsWith("(no modificar)") && listOf("contacto", "contact", "cuenta", "account", "cliente").any { e -> it.endsWith(e) } }
             .takeIf { it >= 0 }
 
-        val contacts = rows.drop(headerIdx + 1).mapNotNull { r ->
+        val contacts: List<Contact> = rows.drop(headerIdx + 1).mapNotNull { r ->
             // Dynamics a veces lleva "." o ".." como relleno en campos obligatorios
             fun cell(i: Int?) = i?.let { r.getOrNull(it) }?.trim().orEmpty()
                 .let { if (it.all { ch -> ch == '.' || ch == '-' || ch == ' ' }) "" else it }
@@ -64,9 +64,13 @@ object ContactsParser {
                 jobTitle = cell(title).ifEmpty { null },
                 phoneLabels = phoneCells.map { it.first },
                 isCompany = companies,
+                crmName = r.getOrNull(fullName ?: -1)?.trim()?.ifEmpty { null },
             ).let { if (companies) it.copy(company = it.fullName, firstName = null, lastName = null) else it }
         }
-        return Result(contacts, fullName?.let { rows[headerIdx][it] }, phoneCols.map { rows[headerIdx][it] })
+        // Nombres repetidos en el CRM: la importación no puede resolver el registro por nombre
+        val counts = contacts.groupingBy { (it.crmName ?: it.fullName).lowercase() }.eachCount()
+        val marked = contacts.map { c -> if (counts[(c.crmName ?: c.fullName).lowercase()]!! > 1) c.copy(crmNameUnique = false) else c }
+        return Result(marked, fullName?.let { rows[headerIdx][it] }, phoneCols.map { rows[headerIdx][it] })
     }
 
     private fun isPhoneHeader(h: String): Boolean {

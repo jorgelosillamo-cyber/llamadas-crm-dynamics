@@ -69,10 +69,10 @@ object DynamicsPhoneCallSheet {
         activities.map { a ->
             listOf(
                 null, null, null,
-                a.contact.fullName,
+                lookupName(a.contact),
                 a.phoneNumber,
                 a.subject.take(200),
-                a.contact.company?.takeIf { it.isNotBlank() } ?: a.contact.fullName,
+                a.contact.company?.takeIf { it.isNotBlank() } ?: lookupName(a.contact),
                 "Normal",
                 a.end,
                 author.ifBlank { null },
@@ -110,7 +110,7 @@ object DynamicsConversationSheet {
                 null, null, null,
                 "Conversación",
                 a.subject.take(400),
-                a.contact.company?.takeIf { it.isNotBlank() } ?: a.contact.fullName,
+                a.contact.company?.takeIf { it.isNotBlank() } ?: lookupName(a.contact),
                 "Normal",
                 a.start,
                 a.end,
@@ -157,7 +157,7 @@ object DynamicsActivitiesSheet {
                 null, null, null,
                 if (conv) CONVERSATION else CALL,
                 a.subject.take(if (conv) 400 else 200),
-                a.contact.company?.takeIf { it.isNotBlank() } ?: a.contact.fullName,
+                a.contact.company?.takeIf { it.isNotBlank() } ?: lookupName(a.contact),
                 if (conv) null else a.contact.fullName,
                 if (conv) null else a.phoneNumber,
                 "Normal",
@@ -170,4 +170,13 @@ object DynamicsActivitiesSheet {
                 who,
             )
         }
+}
+
+/**
+ * Nombre para las columnas de búsqueda de Dynamics ("Llamada a"): el nombre tal cual está en
+ * el CRM; si hay varios contactos con ese nombre, la empresa (Cliente), que sí es única.
+ */
+fun lookupName(c: Contact): String {
+    val name = c.crmName ?: c.fullName
+    return if (c.crmNameUnique || c.company.isNullOrBlank()) name else c.company
 }
