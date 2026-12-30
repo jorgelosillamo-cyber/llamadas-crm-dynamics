@@ -131,3 +131,17 @@ class CombinedSheetTest {
         assertEquals(t.plusHours(1).plusMinutes(20), rows[1][11])
     }
 }
+
+class TemplateFillTest {
+    @Test fun fillsTemplateByHeader() {
+        val out = java.io.ByteArrayOutputStream()
+        XlsxWriter.write(out, "Hoja", listOf("(No modificar) Id", "Asunto", "Fecha de inicio", "Duración"), listOf(listOf("x", "viejo", null, 1)))
+        val tpl = out.toByteArray()
+        assertEquals(listOf("(No modificar) Id", "Asunto", "Fecha de inicio", "Duración"), TemplateXlsx.read(tpl).headers)
+        val t = java.time.LocalDateTime.of(2026, 12, 30, 9, 0)
+        val filled = TemplateXlsx.fill(tpl, listOf(mapOf("Duración" to 5L, "Asunto" to "Hola & adiós", "Fecha de inicio" to t)))
+        val rows = XlsxReader.read(java.io.ByteArrayInputStream(filled))
+        assertEquals(2, rows.size)
+        assertEquals(listOf("", "Hola & adiós", XlsxWriter.excelSerial(t), "5"), rows[1])
+    }
+}

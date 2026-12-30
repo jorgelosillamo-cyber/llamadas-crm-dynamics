@@ -36,6 +36,7 @@ import crm.llamadas.core.DynamicsPhoneCallSheet
 import crm.llamadas.core.PhoneCallActivity
 import crm.llamadas.core.WhatsAppChatParser
 import crm.llamadas.core.XlsxReader
+import crm.llamadas.core.TemplateXlsx
 import crm.llamadas.core.XlsxWriter
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -558,12 +559,15 @@ class MainActivity : AppCompatActivity() {
 
     /** Llamadas: plantilla "Mis llamadas de teléfono". */
     private fun writeXlsx(out: java.io.OutputStream) {
-        XlsxWriter.write(out, "Mis llamadas de teléfono", DynamicsPhoneCallSheet.headers, DynamicsPhoneCallSheet.rows(lastGenerated, author()))
+        // Se rellena la plantilla exportada de Dynamics (con su hoja oculta) para que la acepte "Importar desde Excel"
+        val tpl = assets.open("plantillas/llamadas.xlsx").use { it.readBytes() }
+        out.write(TemplateXlsx.fill(tpl, TemplateXlsx.toMaps(DynamicsPhoneCallSheet.headers, DynamicsPhoneCallSheet.rows(lastGenerated, author()))))
     }
 
     /** Conversaciones de WhatsApp: plantilla "Mis actividades", tipo Conversación. */
     private fun writeChatsXlsx(out: java.io.OutputStream) {
-        XlsxWriter.write(out, "Mis actividades", DynamicsConversationSheet.headers, DynamicsConversationSheet.rows(lastChats, author()))
+        val tpl = assets.open("plantillas/conversaciones.xlsx").use { it.readBytes() }
+        out.write(TemplateXlsx.fill(tpl, TemplateXlsx.toMaps(DynamicsConversationSheet.headers, DynamicsConversationSheet.rows(lastChats, author()))))
     }
 
     private fun askSaveChats() {
