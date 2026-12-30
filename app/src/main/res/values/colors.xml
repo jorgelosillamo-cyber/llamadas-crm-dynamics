@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_blue">#1F4E9C</color>
+    <color name="brand_blue_dark">#123672</color>
+    <color name="brand_teal">#12A594</color>
+    <color name="brand_teal_light">#D5F2EE</color>
+    <color name="brand_blue_light">#DCE6F7</color>
+    <color name="bg">#F3F6FB</color>
+    <color name="card">#FFFFFF</color>
+    <color name="text">#1B2433</color>
+    <color name="text_soft">#5A6578</color>
+    <color name="whatsapp">#25D366</color>
+</resources>

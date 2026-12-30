@@ -17,7 +17,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -58,8 +60,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var contactsInfo: TextView
     private lateinit var companiesInfo: TextView
-    private lateinit var afterCallSwitch: CheckBox
-    private lateinit var askAlwaysCb: CheckBox
+    private lateinit var afterCallSwitch: android.widget.CompoundButton
+    private lateinit var askAlwaysCb: android.widget.CompoundButton
     private lateinit var afterCallInfo: TextView
     private lateinit var sinceButton: Button
     private lateinit var waInfo: TextView
@@ -105,6 +107,8 @@ class MainActivity : AppCompatActivity() {
     ) { uri -> uri?.let { saveTo(it) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         buildUi()
         prefs.getLong("lastExport", 0L).takeIf { it > 0 }?.let {
@@ -129,35 +133,74 @@ class MainActivity : AppCompatActivity() {
     // ---------- Interfaz ----------
 
     private fun buildUi() {
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-        }
-        fun title(t: String) = TextView(this).apply {
-            text = t
-            textSize = 18f
-            setPadding(0, pad, 0, pad / 3)
-        }.also { root.addView(it) }
-        fun button(t: String, onClick: () -> Unit) = Button(this).apply {
-            text = t
-            setOnClickListener { onClick() }
-        }.also { root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+        val ui = UiKit(this)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val header = ui.header()
+        root.addView(header)
+        fun checkbox(parent: LinearLayout, label: String) =
+            com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+                text = label
+                textSize = 15f
+                isChecked = true
+            }.also { parent.addView(it) }
 
         val excelTypes = arrayOf(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "*/*"
         )
-        title("1. Contactos y Clientes de Dynamics")
-        contactsInfo = TextView(this).also { root.addView(it) }
-        button("Importar Excel de Contactos (personas)") { pickContacts.launch(excelTypes) }
-        companiesInfo = TextView(this).apply { setPadding(0, pad / 2, 0, 0) }.also { root.addView(it) }
-        button("Importar Excel de Clientes (empresas)") { pickCompanies.launch(excelTypes) }
 
-        title("Resumen por voz al colgar")
-        afterCallSwitch = CheckBox(this).apply {
-            text = "Preguntar por un resumen al terminar cada llamada"
-            isChecked = prefs.getBoolean("preguntarTrasLlamada", false)
+        // 1. Contactos y clientes
+        val s1 = ui.section(root, R.drawable.ic_people, "Paso 1", "Contactos y Clientes")
+        contactsInfo = ui.text(s1)
+        ui.button(s1, "Importar Contactos (personas)", R.drawable.ic_upload) { pickContacts.launch(excelTypes) }
+        companiesInfo = ui.text(s1, topDp = 16)
+        ui.button(s1, "Importar Clientes (empresas)", R.drawable.ic_upload, primary = false) { pickCompanies.launch(excelTypes) }
+
+        // 2. Llamadas
+        val s2 = ui.section(root, R.drawable.ic_call, "Paso 2", "Llamadas a incluir")
+        sinceButton = ui.button(s2, "Desde…", R.drawable.ic_event, primary = false) { pickSince() }
+        cbOut = checkbox(s2, "Salientes")
+        cbIn = checkbox(s2, "Entrantes")
+        cbMissed = checkbox(s2, "Perdidas y rechazadas")
+
+        // 3. WhatsApp
+        val s3 = ui.section(root, R.drawable.ic_chat, "Paso 3 · opcional", "Chats de WhatsApp", R.color.brand_teal)
+        waInfo = ui.text(s3, "En WhatsApp: abre el chat › Más › Exportar chat › Sin archivos, y compártelo con " +
+            "Llamadas CRM. También puedes elegir varios a la vez (hasta $MAX_CHATS).")
+        ui.button(s3, "Añadir chats exportados", R.drawable.ic_chat, primary = false) {
+            pickChat.launch(arrayOf("text/plain", "application/zip", "*/*"))
+        }
+
+        // 4. Excel
+        val s4 = ui.section(root, R.drawable.ic_table, "Paso 4", "Excel para Dynamics")
+        val authorLayout = com.google.android.material.textfield.TextInputLayout(
+            this, null, com.google.android.material.R.attr.textInputOutlinedStyle
+        ).apply {
+            hint = "Autor (tu nombre en Dynamics)"
+            setBoxCornerRadii(ui.dp(12).toFloat(), ui.dp(12).toFloat(), ui.dp(12).toFloat(), ui.dp(12).toFloat())
+        }
+        authorField = com.google.android.material.textfield.TextInputEditText(authorLayout.context).apply {
+            setText(prefs.getString("autor", ""))
+            setSingleLine()
+        }
+        authorLayout.addView(authorField)
+        s4.addView(authorLayout, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = ui.dp(14) })
+        ui.button(s4, "Generar Excel de actividades", R.drawable.ic_table) { generateWithPermission() }
+        ui.button(s4, "Compartir último Excel", R.drawable.ic_share, primary = false) { shareLast() }
+        output = ui.resultBox(s4).apply { setTextIsSelectable(true) }
+
+        // 5. Agenda
+        val s5 = ui.section(root, R.drawable.ic_sync, "Agenda", "Actualizar contactos del móvil", R.color.brand_teal)
+        ui.text(s5, "Compara el CRM con tu agenda. Donde no coincidan manda el CRM (nombre, empresa, cargo) " +
+            "y se añaden los teléfonos y correos que falten. No se borra nada y antes se guarda una copia.")
+        ui.button(s5, "Comparar con la agenda", R.drawable.ic_sync, primary = false) {
+            requestContacts.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
+        }
+
+        // 6. Resumen por voz
+        val s6 = ui.section(root, R.drawable.ic_mic, "Al colgar", "Resumen por voz")
+        afterCallSwitch = ui.switch(s6, "Preguntar al terminar cada llamada", prefs.getBoolean("preguntarTrasLlamada", false)).apply {
             setOnCheckedChangeListener { _, on ->
                 if (on) {
                     val perms = mutableListOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)
@@ -168,48 +211,39 @@ class MainActivity : AppCompatActivity() {
                     updateAfterCallInfo()
                 }
             }
-        }.also { root.addView(it) }
-        askAlwaysCb = CheckBox(this).apply {
-            text = "También en llamadas con números que no están en el CRM"
-            isChecked = prefs.getBoolean("preguntarSiempre", false)
-            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("preguntarSiempre", on).apply() }
-        }.also { root.addView(it) }
-        afterCallInfo = TextView(this).also { root.addView(it) }
-        button("Permitir que se abra sola al colgar") { openOverlaySettings() }
-
-        title("2. Llamadas")
-        sinceButton = button("Desde…") { pickSince() }
-        cbOut = CheckBox(this).apply { text = "Salientes"; isChecked = true }.also { root.addView(it) }
-        cbIn = CheckBox(this).apply { text = "Entrantes"; isChecked = true }.also { root.addView(it) }
-        cbMissed = CheckBox(this).apply { text = "Perdidas y rechazadas"; isChecked = true }.also { root.addView(it) }
-
-        title("3. WhatsApp (opcional)")
-        waInfo = TextView(this).apply {
-            text = "En WhatsApp: abre el chat › Más › Exportar chat › Sin archivos › compártelo con Llamadas CRM, o guárdalo y elígelo aquí."
-        }.also { root.addView(it) }
-        button("Añadir chats exportados (.txt o .zip, hasta $MAX_CHATS)") { pickChat.launch(arrayOf("text/plain", "application/zip", "*/*")) }
-
-        title("4. Excel para Dynamics")
-        authorField = EditText(this).apply {
-            hint = "Autor (tu nombre en Dynamics)"
-            setText(prefs.getString("autor", ""))
-            setSingleLine()
-        }.also { root.addView(it) }
-        button("Generar Excel de actividades") { generateWithPermission() }
-        button("Compartir último Excel") { shareLast() }
-        output = TextView(this).apply { setTextIsSelectable(true) }.also { root.addView(it) }
-
-        title("5. Agenda del teléfono")
-        TextView(this).apply {
-            text = "Compara los contactos del CRM con los del teléfono. Donde no coincidan manda el CRM " +
-                "(nombre, empresa, cargo) y se añaden los teléfonos y correos que falten. No se borra nada " +
-                "y antes de cambiar se guarda una copia."
-        }.also { root.addView(it) }
-        button("Comparar con la agenda y actualizar") {
-            requestContacts.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
         }
+        askAlwaysCb = ui.switch(s6, "También con números que no están en el CRM", prefs.getBoolean("preguntarSiempre", false)).apply {
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("preguntarSiempre", on).apply() }
+        }
+        afterCallInfo = ui.text(s6)
+        ui.button(s6, "Permitir que se abra sola al colgar", primary = false) { openOverlaySettings() }
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        // Espacio final
+        root.addView(android.view.View(this), LinearLayout.LayoutParams(1, ui.dp(24)))
+
+        val scroll = ScrollView(this).apply {
+            addView(root)
+            clipToPadding = false
+            isFillViewport = true
+        }
+        setContentView(scroll)
+
+        // La app se dibuja de borde a borde: la cabecera queda bajo la barra de estado
+        // y se deja hueco abajo para los botones de Android.
+        val headerTop = header.paddingTop
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            header.setPadding(header.paddingLeft, headerTop + bars.top, header.paddingRight, header.paddingBottom)
+            v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+        androidx.core.view.WindowCompat.getInsetsController(window, scroll).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = true
+        }
     }
 
     private fun pickSince() {
@@ -485,10 +519,12 @@ class MainActivity : AppCompatActivity() {
         val callActs = ActivityBuilder.build(calls, matcher)
         lastGenerated = (callActs + whatsAppActivities).sortedBy { it.start }
         if (lastGenerated.isEmpty()) {
+            output.visibility = android.view.View.VISIBLE
             output.text = "Desde el ${since.format(dayFmt)} hay ${calls.size} llamadas, pero ninguna coincide con tus contactos."
             return
         }
         val f = DateTimeFormatter.ofPattern("dd/MM HH:mm")
+        output.visibility = android.view.View.VISIBLE
         output.text = "${calls.size} llamadas revisadas, ${callActs.size} coinciden con contactos" +
             (if (whatsAppActivities.isNotEmpty()) " + ${whatsAppActivities.size} conversaciones de WhatsApp" else "") +
             ".\n\n" + lastGenerated.take(50).joinToString("\n") { "${it.start.format(f)}  ${it.subject}" } +
