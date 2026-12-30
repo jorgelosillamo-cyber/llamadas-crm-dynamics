@@ -28,20 +28,22 @@ object ContactsParser {
             header.indexOfFirst { it.contains(n) && !it.contains("no modificar") }.takeIf { it >= 0 }
         }
 
-        val first = col("nombre", "first name")
+        val first = col("nombre", "nombre de pila", "first name")
         val last = col("apellidos", "apellido", "last name")
         // "Nombre" solo vale como nombre completo si no hay columna de apellidos
         val fullName = col("nombre completo", "full name", "nombre y apellidos", "contacto")
             ?: if (last == null) col("name", "nombre") else null
         val email = colContains("correo electronico", "email", "e-mail", "correo")
-        val company = col("nombre de la cuenta", "cuenta", "empresa", "compania", "company name", "account name", "company")
+        val company = col("nombre de la cuenta", "cuenta", "cliente", "empresa", "compania", "company name", "account name", "company")
         val title = col("puesto", "cargo", "puesto de trabajo", "job title", "title")
         val id = header.indexOfFirst { it.startsWith("(no modificar)") && (it.endsWith("contacto") || it.endsWith("contact")) }
             .takeIf { it >= 0 }
 
         val contacts = rows.drop(headerIdx + 1).mapNotNull { r ->
+            // Dynamics a veces lleva "." o ".." como relleno en campos obligatorios
             fun cell(i: Int?) = i?.let { r.getOrNull(it) }?.trim().orEmpty()
-            val name = cell(fullName).ifEmpty { listOf(cell(first), cell(last)).filter { it.isNotEmpty() }.joinToString(" ") }
+                .let { if (it.all { ch -> ch == '.' || ch == '-' || ch == ' ' }) "" else it }
+            val name = cell(fullName).replace(Regex("(\\s+[.\\-]+)+$"), "").trim().ifEmpty { listOf(cell(first), cell(last)).filter { it.isNotEmpty() }.joinToString(" ") }
             val phoneCells = phoneCols.map { rows[headerIdx][it] to cell(it) }.filter { it.second.isNotEmpty() }
             val phones = phoneCells.map { it.second }
             if (phones.isEmpty()) return@mapNotNull null

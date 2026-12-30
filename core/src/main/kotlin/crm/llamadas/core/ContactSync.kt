@@ -141,7 +141,7 @@ class ContactSync(private val normalizer: PhoneNormalizer = PhoneNormalizer()) {
         val k = key(label)
         return when {
             k.contains("movil") || k.contains("mobile") || k.contains("celular") -> PhoneKind.MOBILE
-            k.contains("trabajo") || k.contains("empresa") || k.contains("business") || k.contains("oficina") -> PhoneKind.WORK
+            k.contains("trabajo") || k.contains("fijo") || k.contains("empresa") || k.contains("business") || k.contains("oficina") -> PhoneKind.WORK
             k.contains("casa") || k.contains("particular") || k.contains("home") -> PhoneKind.HOME
             else -> PhoneKind.OTHER
         }

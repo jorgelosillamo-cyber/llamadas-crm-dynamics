@@ -48,3 +48,34 @@ class ContactSyncTest {
         assertTrue(plan.updates.isEmpty())
     }
 }
+
+class RealTemplateTest {
+    // Misma estructura que la vista "Mis contactos activos" de Dynamics (datos inventados)
+    private val rows = listOf(
+        listOf("(No modificar) Contacto", "(No modificar) Suma de comprobación de fila", "(No modificar) Fecha de modificación",
+            " Nombre completo", "Nombre de pila", "Segundo nombre", "Apellidos", "Cliente", "Teléfono Fijo",
+            "Correo Electrónico 1", "Tipo de Cliente (Cliente) (Cliente)", "Tipo de Sector (Cliente) (Cliente)",
+            "Información Comercial", "Idioma"),
+        listOf("guid-1", "x", "2026-05-26", "Marta Gil", "Marta", "", "Gil", "EMPRESA UNO", "+34 600000001",
+            "marta@uno.es", "Distribuidor", "-", "No permitir", "Castellano"),
+        listOf("guid-2", "x", "2026-11-17", "Pablo ..", "Pablo", "", "..", "EMPRESA DOS", "+34 960000002",
+            "", "Residencia", "Privado", "Permitir", "Castellano"),
+        listOf("", "", "", "", "", "", "", "", "", "", "", "", "", ""),
+    )
+
+    @Test fun parsesDynamicsView() {
+        val r = ContactsParser.parse(rows)
+        assertEquals(listOf("Teléfono Fijo"), r.phoneColumns)
+        assertEquals(2, r.contacts.size)
+        val m = r.contacts[0]
+        assertEquals("Marta Gil", m.fullName)
+        assertEquals("Marta", m.firstName)
+        assertEquals("EMPRESA UNO", m.company)
+        assertEquals("marta@uno.es", m.email)
+        assertEquals("guid-1", m.crmId)
+        val p = r.contacts[1]
+        assertEquals("Pablo", p.fullName)
+        assertEquals(null, p.lastName)
+        assertEquals(PhoneKind.WORK, ContactSync().kindOf(m.phoneLabels[0]))
+    }
+}
