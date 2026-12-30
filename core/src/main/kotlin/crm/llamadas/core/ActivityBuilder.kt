@@ -1,7 +1,6 @@
 package crm.llamadas.core
 
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 
 object ActivityBuilder {
@@ -39,39 +38,46 @@ object ActivityBuilder {
 }
 
 /**
- * Columnas del Excel de salida. Los nombres coinciden con los nombres para mostrar
- * de la entidad "Llamada de teléfono" de Dynamics 365 en español, para que el
- * asistente de importación las asigne solo.
+ * Columnas del Excel de salida: las mismas, y en el mismo orden, que la vista
+ * "Mis llamadas de teléfono" exportada de Dynamics 365. Las tres primeras van vacías
+ * para que Dynamics cree registros nuevos.
  */
 object DynamicsPhoneCallSheet {
     val headers = listOf(
-        "Asunto",
+        "(No modificar) Llamada de teléfono",
+        "(No modificar) Suma de comprobación de fila",
+        "(No modificar) Fecha de modificación",
+        "Llamada a",
         "Número de teléfono",
-        "Dirección",
+        "Asunto",
         "Referente a",
-        "Duración",
-        "Inicio real",
-        "Fin real",
-        "Fecha de vencimiento",
-        "Estado de la actividad",
+        "Prioridad",
+        "Fecha vencimiento",
+        "Autor",
+        "Comienzo real",
         "Descripción",
+        "Fecha de inicio",
+        "Tipo de actividad",
+        "Duración",
     )
 
-    fun rows(activities: List<PhoneCallActivity>, dateFormat: String = "dd/MM/yyyy HH:mm"): List<List<Any?>> {
-        val f = DateTimeFormatter.ofPattern(dateFormat)
-        return activities.map { a ->
+    /** Las fechas se devuelven como LocalDateTime para que el Excel las guarde como fecha real. */
+    fun rows(activities: List<PhoneCallActivity>, author: String = ""): List<List<Any?>> =
+        activities.map { a ->
             listOf(
-                a.subject,
+                null, null, null,
+                a.contact.fullName,
                 a.phoneNumber,
-                if (a.outgoing) "Saliente" else "Entrante",
-                a.regarding,
+                a.subject.take(200),
+                a.contact.company?.takeIf { it.isNotBlank() } ?: a.contact.fullName,
+                "Normal",
+                a.start,
+                author.ifBlank { null },
+                a.start,
+                a.description.take(3700),
+                a.start,
+                "Llamada de teléfono",
                 a.durationMinutes,
-                a.start.format(f),
-                a.end.format(f),
-                a.start.format(f),
-                "Completada",
-                a.description,
             )
         }
-    }
 }

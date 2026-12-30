@@ -53,10 +53,17 @@ class CoreTest {
         assertEquals("Llamada saliente a Luis Pérez", acts[0].subject)
         assertEquals(3, acts[0].durationMinutes)
         val rows = DynamicsPhoneCallSheet.rows(acts)
-        assertEquals("Saliente", rows[0][2])
-        assertEquals("10/12/2026 09:30", rows[0][5])
-        assertEquals("Entrante", rows[1][2])
-        assertEquals("Llamada perdida de Ana López", rows[1][0])
+        assertEquals(15, rows[0].size)
+        assertEquals("Luis Pérez", rows[0][3])
+        assertEquals("Beta SA", rows[0][6])
+        assertEquals(t, rows[0][10])
+        assertEquals("Llamada de teléfono", rows[0][13])
+        assertEquals(3L, rows[0][14])
+        assertEquals("Llamada perdida de Ana López", rows[1][5])
+    }
+
+    @Test fun excelDates() {
+        assertEquals("46366.39583333", XlsxWriter.excelSerial(LocalDateTime.of(2026, 12, 10, 9, 30)))
     }
 
     @Test fun xlsxRoundTrip() {

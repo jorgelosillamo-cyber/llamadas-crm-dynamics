@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cbIn: CheckBox
     private lateinit var cbOut: CheckBox
     private lateinit var cbMissed: CheckBox
+    private lateinit var authorField: EditText
 
     private var since: LocalDate = LocalDate.now().minusDays(7)
     /** Momento exacto de la última exportación: se usa como inicio mientras no se elija otra fecha. */
@@ -140,6 +142,11 @@ class MainActivity : AppCompatActivity() {
         button("Añadir chat exportado (.txt o .zip)") { pickChat.launch(arrayOf("text/plain", "application/zip", "*/*")) }
 
         title("4. Excel para Dynamics")
+        authorField = EditText(this).apply {
+            hint = "Autor (tu nombre en Dynamics)"
+            setText(prefs.getString("autor", ""))
+            setSingleLine()
+        }.also { root.addView(it) }
         button("Generar Excel de actividades") { generateWithPermission() }
         button("Compartir último Excel") { shareLast() }
         output = TextView(this).apply { setTextIsSelectable(true) }.also { root.addView(it) }
@@ -381,7 +388,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun writeXlsx(out: java.io.OutputStream) {
-        XlsxWriter.write(out, "Llamadas de teléfono", DynamicsPhoneCallSheet.headers, DynamicsPhoneCallSheet.rows(lastGenerated))
+        val author = authorField.text.toString().trim()
+        prefs.edit().putString("autor", author).apply()
+        XlsxWriter.write(out, "Mis llamadas de teléfono", DynamicsPhoneCallSheet.headers, DynamicsPhoneCallSheet.rows(lastGenerated, author))
     }
 
     private fun saveTo(uri: Uri) {

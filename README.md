@@ -26,8 +26,10 @@ varios contactos del CRM (centralita), ese contacto del teléfono no se toca.
 
 ## Columnas del Excel
 
-Asunto · Número de teléfono · Dirección · Referente a · Duración · Inicio real ·
-Fin real · Fecha de vencimiento · Estado de la actividad · Descripción
+Las mismas que la vista "Mis llamadas de teléfono" exportada de Dynamics:
+(No modificar) ×3 (vacías, para crear registros nuevos) · Llamada a · Número de teléfono ·
+Asunto · Referente a (el Cliente del contacto) · Prioridad · Fecha vencimiento · Autor ·
+Comienzo real · Descripción · Fecha de inicio · Tipo de actividad · Duración (minutos).
 
 ## Compilar
 
