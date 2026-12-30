@@ -1,0 +1,141 @@
+  bash arg: -p
+  bash arg: crm.llamadas.app
+  bash arg: --pct-syskeys
+  bash arg: 0
+  bash arg: --pct-appswitch
+  bash arg: 0
+  bash arg: --throttle
+  bash arg: 200
+  bash arg: -s
+  bash arg: 42
+  bash arg: -v
+  bash arg: 400
+args: [-p, crm.llamadas.app, --pct-syskeys, 0, --pct-appswitch, 0, --throttle, 200, -s, 42, -v, 400]
+ arg: "-p"
+ arg: "crm.llamadas.app"
+ arg: "--pct-syskeys"
+ arg: "0"
+ arg: "--pct-appswitch"
+ arg: "0"
+ arg: "--throttle"
+ arg: "200"
+ arg: "-s"
+ arg: "42"
+ arg: "-v"
+ arg: "400"
+data="crm.llamadas.app"
+arg="--pct-syskeys" mCurArgData="null" mNextArg=3 argwas="--pct-syskeys" nextarg="0"
+data="0"
+arg="--pct-appswitch" mCurArgData="null" mNextArg=5 argwas="--pct-appswitch" nextarg="0"
+data="0"
+arg="--throttle" mCurArgData="null" mNextArg=7 argwas="--throttle" nextarg="200"
+data="200"
+data="42"
+:Monkey: seed=42 count=400
+:AllowPackage: crm.llamadas.app
+:IncludeCategory: android.intent.category.LAUNCHER
+:IncludeCategory: android.intent.category.MONKEY
+// Event percentages:
+//   0: 15.624999%
+//   1: 10.416666%
+//   2: 2.0833333%
+//   3: 15.624999%
+//   4: -0.0%
+//   5: -0.0%
+//   6: 26.041666%
+//   7: 15.624999%
+//   8: -0.0%
+//   9: -0.0%
+//   10: 1.0416666%
+//   11: 13.541666%
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=crm.llamadas.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=crm.llamadas.app/.MainActivity } in package crm.llamadas.app
+:Sending Touch (ACTION_DOWN): 0:(1008.0,648.0)
+:Sending Touch (ACTION_UP): 0:(1005.3496,663.6426)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,1.0)
+:Sending Touch (ACTION_DOWN): 0:(493.0,1501.0)
+:Sending Touch (ACTION_UP): 0:(457.87598,1519.7988)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(753.0,1513.0)
+:Sending Touch (ACTION_UP): 0:(763.98535,1512.4434)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(1006.0,2156.0)
+:Sending Touch (ACTION_UP): 0:(985.0752,2081.8555)
+:Sending Touch (ACTION_DOWN): 0:(173.0,1026.0)
+:Sending Touch (ACTION_UP): 0:(172.1377,1029.9971)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-4.0)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(383.0,1417.0)
+:Sending Touch (ACTION_UP): 0:(378.0166,1406.4639)
+    //[calendar_time:2026-12-30 11:47:04.622  system_uptime:63868]
+    // Sending event #100
+    //[calendar_time:2026-12-30 11:47:04.831  system_uptime:64069]
+    // Sending event #100
+:Sending Touch (ACTION_DOWN): 0:(750.0,2084.0)
+:Sending Touch (ACTION_UP): 0:(750.89746,2078.4883)
+:Sending Touch (ACTION_DOWN): 0:(563.0,1802.0)
+:Sending Touch (ACTION_UP): 0:(544.16797,1814.377)
+    // Rejecting start of Intent { act=android.intent.action.OPEN_DOCUMENT typ=*/* cmp=com.google.android.documentsui/com.android.documentsui.picker.PickActivity } in package com.google.android.documentsui
+:Sending Touch (ACTION_DOWN): 0:(907.0,1672.0)
+:Sending Touch (ACTION_UP): 0:(916.1875,1677.8291)
+:Sending Touch (ACTION_DOWN): 0:(921.0,1192.0)
+:Sending Touch (ACTION_UP): 0:(987.4629,1220.3916)
+    // Rejecting start of Intent { act=android.intent.action.OPEN_DOCUMENT typ=*/* cmp=com.google.android.documentsui/com.android.documentsui.picker.PickActivity } in package com.google.android.documentsui
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(55.0,240.0)
+:Sending Touch (ACTION_UP): 0:(64.25781,240.80469)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-1.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(976.0,1692.0)
+    //[calendar_time:2026-12-30 11:47:11.505  system_uptime:70743]
+    // Sending event #200
+:Sending Touch (ACTION_UP): 0:(1018.167,1637.9814)
+:Sending Touch (ACTION_DOWN): 0:(1002.0,1564.0)
+:Sending Touch (ACTION_UP): 0:(1016.2881,1588.2754)
+:Sending Touch (ACTION_DOWN): 0:(307.0,1332.0)
+:Sending Touch (ACTION_UP): 0:(306.41113,1365.9463)
+    // activityResuming(crm.llamadas.app)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(497.0,1435.0)
+:Sending Touch (ACTION_UP): 0:(496.63574,1432.3359)
+    // Rejecting start of Intent { act=android.content.pm.action.REQUEST_PERMISSIONS pkg=com.google.android.permissioncontroller cmp=com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity } in package com.google.android.permissioncontroller
+:Sending Touch (ACTION_DOWN): 0:(639.0,1352.0)
+:Sending Touch (ACTION_UP): 0:(600.99023,1353.374)
+    // Rejecting start of Intent { act=android.content.pm.action.REQUEST_PERMISSIONS pkg=com.google.android.permissioncontroller cmp=com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity } in package com.google.android.permissioncontroller
+:Sending Touch (ACTION_DOWN): 0:(687.0,1991.0)
+:Sending Touch (ACTION_UP): 0:(679.07324,2012.8535)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(607.0,734.0)
+:Sending Touch (ACTION_UP): 0:(610.7549,738.208)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(636.0,1986.0)
+:Sending Touch (ACTION_UP): 0:(629.03516,1975.3516)
+    //[calendar_time:2026-12-30 11:47:18.755  system_uptime:77993]
+    // Sending event #300
+:Sending Touch (ACTION_DOWN): 0:(813.0,2121.0)
+:Sending Touch (ACTION_UP): 0:(790.81836,2116.1025)
+:Sending Touch (ACTION_DOWN): 0:(565.0,2118.0)
+:Sending Touch (ACTION_UP): 0:(627.6953,2048.3604)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(167.0,1340.0)
+:Sending Touch (ACTION_UP): 0:(177.6748,1338.6953)
+    // Rejecting start of Intent { act=android.content.pm.action.REQUEST_PERMISSIONS pkg=com.google.android.permissioncontroller cmp=com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity } in package com.google.android.permissioncontroller
+:Sending Touch (ACTION_DOWN): 0:(938.0,2121.0)
+:Sending Touch (ACTION_UP): 0:(985.0137,2116.4053)
+:Sending Touch (ACTION_DOWN): 0:(948.0,931.0)
+:Sending Touch (ACTION_UP): 0:(959.5039,932.24316)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-2.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(649.0,429.0)
+:Sending Touch (ACTION_UP): 0:(600.3672,367.78027)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,3.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-1.0)
+Events injected: 400
+:Sending rotation degree=0, persist=false
+:Dropped: keys=0 pointers=0 trackballs=0 flips=0 rotations=0
+## Network stats: elapsed time=26607ms (0ms mobile, 0ms wifi, 26607ms not connected)
+// Monkey finished
