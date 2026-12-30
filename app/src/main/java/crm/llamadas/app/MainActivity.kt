@@ -46,8 +46,8 @@ import java.util.zip.ZipInputStream
 class MainActivity : AppCompatActivity() {
 
     private val prefs by lazy { getSharedPreferences("config", MODE_PRIVATE) }
-    private val contactsFile by lazy { File(filesDir, "contactos.bin") }
-    private val contactsNameFile by lazy { File(filesDir, "contactos.nombre") }
+    private val store by lazy { CrmStore(this) }
+    private val notes by lazy { NotesStore(this) }
 
     private var contacts: List<Contact> = emptyList()
     private var matcher = ContactMatcher(emptyList())
@@ -55,6 +55,10 @@ class MainActivity : AppCompatActivity() {
     private var lastGenerated: List<PhoneCallActivity> = emptyList()
 
     private lateinit var contactsInfo: TextView
+    private lateinit var companiesInfo: TextView
+    private lateinit var afterCallSwitch: CheckBox
+    private lateinit var askAlwaysCb: CheckBox
+    private lateinit var afterCallInfo: TextView
     private lateinit var sinceButton: Button
     private lateinit var waInfo: TextView
     private lateinit var output: TextView
@@ -69,7 +73,20 @@ class MainActivity : AppCompatActivity() {
     private val dayFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
     private val pickContacts = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { importContacts(it) }
+        uri?.let { importCrm(CrmStore.Kind.CONTACTS, it) }
+    }
+    private val pickCompanies = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { importCrm(CrmStore.Kind.COMPANIES, it) }
+    }
+    private val requestAfterCall = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res[Manifest.permission.READ_PHONE_STATE] == true && res[Manifest.permission.READ_CALL_LOG] == true) {
+            prefs.edit().putBoolean("preguntarTrasLlamada", true).apply()
+            offerOverlay()
+        } else {
+            afterCallSwitch.isChecked = false
+            toast("Sin permiso para saber cuándo termina una llamada")
+        }
+        updateAfterCallInfo()
     }
     private val pickChat = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { importWhatsAppChat(it) }
@@ -97,6 +114,11 @@ class MainActivity : AppCompatActivity() {
         handleShareIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::afterCallInfo.isInitialized) updateAfterCallInfo()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShareIntent(intent)
@@ -120,14 +142,38 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }.also { root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
 
-        title("1. Contactos de Dynamics")
+        val excelTypes = arrayOf(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "*/*"
+        )
+        title("1. Contactos y Clientes de Dynamics")
         contactsInfo = TextView(this).also { root.addView(it) }
-        button("Importar Excel de contactos") {
-            pickContacts.launch(arrayOf(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                "text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "*/*"
-            ))
-        }
+        button("Importar Excel de Contactos (personas)") { pickContacts.launch(excelTypes) }
+        companiesInfo = TextView(this).apply { setPadding(0, pad / 2, 0, 0) }.also { root.addView(it) }
+        button("Importar Excel de Clientes (empresas)") { pickCompanies.launch(excelTypes) }
+
+        title("Resumen por voz al colgar")
+        afterCallSwitch = CheckBox(this).apply {
+            text = "Preguntar por un resumen al terminar cada llamada"
+            isChecked = prefs.getBoolean("preguntarTrasLlamada", false)
+            setOnCheckedChangeListener { _, on ->
+                if (on) {
+                    val perms = mutableListOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)
+                    if (Build.VERSION.SDK_INT >= 33) perms.add(Manifest.permission.POST_NOTIFICATIONS)
+                    requestAfterCall.launch(perms.toTypedArray())
+                } else {
+                    prefs.edit().putBoolean("preguntarTrasLlamada", false).apply()
+                    updateAfterCallInfo()
+                }
+            }
+        }.also { root.addView(it) }
+        askAlwaysCb = CheckBox(this).apply {
+            text = "También en llamadas con números que no están en el CRM"
+            isChecked = prefs.getBoolean("preguntarSiempre", false)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("preguntarSiempre", on).apply() }
+        }.also { root.addView(it) }
+        afterCallInfo = TextView(this).also { root.addView(it) }
+        button("Permitir que se abra sola al colgar") { openOverlaySettings() }
 
         title("2. Llamadas")
         sinceButton = button("Desde…") { pickSince() }
@@ -191,44 +237,61 @@ class MainActivity : AppCompatActivity() {
             if (c.moveToFirst()) c.getString(0) else null
         } ?: uri.lastPathSegment.orEmpty()
 
-    private fun importContacts(uri: Uri) {
+    private fun importCrm(kind: CrmStore.Kind, uri: Uri) {
         val name = displayName(uri)
-        val bytes = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes() } }.getOrElse {
-            toast("No se pudo abrir el archivo: ${it.message}"); return
+        try {
+            val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+            val loaded = store.import(kind, bytes, name)
+            toast("${loaded.list.size} ${kind.label} importados")
+            loadSavedContacts()
+        } catch (e: Exception) {
+            AlertDialog.Builder(this).setTitle("No se pudo leer el Excel")
+                .setMessage(e.message ?: e.toString()).setPositiveButton("Aceptar", null).show()
         }
-        if (parseContacts(bytes, name, showResult = true)) {
-            contactsFile.writeBytes(bytes)
-            contactsNameFile.writeText(name)
-        }
+    }
+
+    private fun describe(l: CrmStore.Loaded, kind: CrmStore.Kind, empty: String): String {
+        val r = l.result ?: return empty
+        return "${l.list.size} ${kind.label} con teléfono de \"${l.fileName}\".\n" +
+            "Columnas de teléfono: ${r.phoneColumns.joinToString(", ")}. Nombre: ${r.nameColumn ?: "Nombre + Apellidos"}."
     }
 
     private fun loadSavedContacts() {
-        if (contactsFile.exists()) {
-            parseContacts(contactsFile.readBytes(), contactsNameFile.takeIf { it.exists() }?.readText() ?: "contactos.xlsx", false)
-        } else {
-            contactsInfo.text = "Todavía no hay contactos. Exporta la vista de contactos de Dynamics a Excel e impórtala."
-        }
+        val c = store.load(CrmStore.Kind.CONTACTS)
+        val e = store.load(CrmStore.Kind.COMPANIES)
+        contacts = c.list
+        matcher = ContactMatcher(c.list + e.list)
+        contactsInfo.text = describe(c, CrmStore.Kind.CONTACTS,
+            "Sin contactos. En Dynamics: Contactos › Exportar a Excel, e impórtalo aquí.")
+        companiesInfo.text = describe(e, CrmStore.Kind.COMPANIES,
+            "Opcional: para reconocer los teléfonos de las empresas, exporta también la vista de Clientes.")
     }
 
-    private fun parseContacts(bytes: ByteArray, name: String, showResult: Boolean): Boolean {
-        return try {
-            val isZip = bytes.size > 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
-            val rows = if (isZip) XlsxReader.read(ByteArrayInputStream(bytes)) else CsvReader.read(ByteArrayInputStream(bytes))
-            val result = ContactsParser.parse(rows)
-            contacts = result.contacts
-            matcher = ContactMatcher(contacts)
-            contactsInfo.text = "${contacts.size} contactos con teléfono (${matcher.phoneCount} números) de \"$name\".\n" +
-                "Columnas de teléfono: ${result.phoneColumns.joinToString(", ")}.\n" +
-                "Columna de nombre: ${result.nameColumn ?: "Nombre + Apellidos"}."
-            if (showResult) toast("${contacts.size} contactos importados")
-            true
-        } catch (e: Exception) {
-            if (showResult) {
-                AlertDialog.Builder(this).setTitle("No se pudo leer el Excel")
-                    .setMessage(e.message ?: e.toString()).setPositiveButton("Aceptar", null).show()
-            }
-            false
-        }
+    // ---------- Resumen al colgar ----------
+
+    private fun overlayAllowed() = android.provider.Settings.canDrawOverlays(this)
+
+    private fun openOverlaySettings() {
+        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+    }
+
+    private fun offerOverlay() {
+        if (overlayAllowed()) return
+        AlertDialog.Builder(this)
+            .setTitle("¿Abrir la app sola al colgar?")
+            .setMessage("Android solo deja que una app se abra sola si tiene el permiso «Mostrar sobre otras apps». " +
+                "Si no lo das, al colgar te aparecerá una notificación con el botón «Dictar resumen».")
+            .setPositiveButton("Dar permiso") { _, _ -> openOverlaySettings() }
+            .setNegativeButton("Usar notificación", null)
+            .show()
+    }
+
+    private fun updateAfterCallInfo() {
+        afterCallInfo.text = when {
+            !prefs.getBoolean("preguntarTrasLlamada", false) -> "Desactivado."
+            overlayAllowed() -> "Activado: al colgar se abrirá la pantalla para dictar el resumen."
+            else -> "Activado con notificación: al colgar te llegará un aviso para dictar el resumen."
+        } + (if (notes.count() > 0) " Resúmenes guardados: ${notes.count()}." else "")
     }
 
     // ---------- WhatsApp ----------
@@ -356,7 +419,7 @@ class MainActivity : AppCompatActivity() {
                 // Desde Android 16.1, WhatsApp puede dejar sus llamadas en el registro del teléfono
                 val component = c.getString(4).orEmpty()
                 val source = if (component.contains("whatsapp", ignoreCase = true)) "WhatsApp" else "Teléfono"
-                out.add(CallRecord(number, type, start, c.getLong(3), source))
+                out.add(CallRecord(number, type, start, c.getLong(3), source, notes.get(c.getLong(2))))
             }
         }
         return out.filter {

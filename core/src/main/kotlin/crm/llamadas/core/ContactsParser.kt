@@ -16,7 +16,8 @@ object ContactsParser {
     private val phoneWords = listOf("telefono", "movil", "phone", "mobile", "celular", "tel.", "tlf", "whatsapp")
     private val excludeWords = listOf("fax", "no modificar", "do not modify", "preferido", "preferred", "contactar", "allow")
 
-    fun parse(rows: List<List<String>>): Result {
+    /** companies = true para el Excel de Clientes (empresas). */
+    fun parse(rows: List<List<String>>, companies: Boolean = false): Result {
         // La cabecera es la primera fila (de las 10 primeras) que tenga alguna columna de teléfono
         val headerIdx = rows.take(10).indexOfFirst { r -> r.any { isPhoneHeader(it) } }
         require(headerIdx >= 0) { "No encuentro ninguna columna de teléfono o móvil en el Excel" }
@@ -31,12 +32,17 @@ object ContactsParser {
         val first = col("nombre", "nombre de pila", "first name")
         val last = col("apellidos", "apellido", "last name")
         // "Nombre" solo vale como nombre completo si no hay columna de apellidos
-        val fullName = col("nombre completo", "full name", "nombre y apellidos", "contacto")
-            ?: if (last == null) col("name", "nombre") else null
+        val fullName = if (companies) {
+            col("nombre de cuenta", "nombre de la cuenta", "nombre del cliente", "cliente", "nombre", "name",
+                "empresa", "account name", "razon social")
+        } else {
+            col("nombre completo", "full name", "nombre y apellidos", "contacto")
+                ?: if (last == null) col("name", "nombre") else null
+        }
         val email = colContains("correo electronico", "email", "e-mail", "correo")
         val company = col("nombre de la cuenta", "cuenta", "cliente", "empresa", "compania", "company name", "account name", "company")
         val title = col("puesto", "cargo", "puesto de trabajo", "job title", "title")
-        val id = header.indexOfFirst { it.startsWith("(no modificar)") && (it.endsWith("contacto") || it.endsWith("contact")) }
+        val id = header.indexOfFirst { it.startsWith("(no modificar)") && listOf("contacto", "contact", "cuenta", "account", "cliente").any { e -> it.endsWith(e) } }
             .takeIf { it >= 0 }
 
         val contacts = rows.drop(headerIdx + 1).mapNotNull { r ->
@@ -57,7 +63,8 @@ object ContactsParser {
                 lastName = cell(last).ifEmpty { null },
                 jobTitle = cell(title).ifEmpty { null },
                 phoneLabels = phoneCells.map { it.first },
-            )
+                isCompany = companies,
+            ).let { if (companies) it.copy(company = it.fullName, firstName = null, lastName = null) else it }
         }
         return Result(contacts, fullName?.let { rows[headerIdx][it] }, phoneCols.map { rows[headerIdx][it] })
     }

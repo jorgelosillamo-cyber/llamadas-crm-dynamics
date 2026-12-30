@@ -79,3 +79,25 @@ class RealTemplateTest {
         assertEquals(PhoneKind.WORK, ContactSync().kindOf(m.phoneLabels[0]))
     }
 }
+
+class CompaniesAndNotesTest {
+    @Test fun companyNumbersAndNotes() {
+        val companies = ContactsParser.parse(listOf(
+            listOf("(No modificar) Cuenta", "Nombre de cuenta", "Teléfono principal", "Ciudad"),
+            listOf("g1", "EMPRESA UNO", "+34 961 000 000", "Valencia"),
+        ), companies = true).contacts
+        assertEquals("EMPRESA UNO", companies.single().company)
+        assertTrue(companies.single().isCompany)
+        val persons = listOf(Contact("Marta Gil", listOf("600000001"), company = "EMPRESA UNO"))
+        val m = ContactMatcher(persons + companies)
+        val t = java.time.LocalDateTime.of(2026, 12, 30, 10, 0)
+        val acts = ActivityBuilder.build(listOf(
+            CallRecord("961000000", CallType.OUTGOING, t, 60, note = "Piden oferta para enero"),
+            CallRecord("600000001", CallType.INCOMING, t.plusHours(1), 30),
+        ), m)
+        val rows = DynamicsPhoneCallSheet.rows(acts)
+        assertEquals("EMPRESA UNO", rows[0][3]); assertEquals("EMPRESA UNO", rows[0][6])
+        assertTrue((rows[0][11] as String).startsWith("Piden oferta para enero\n\n"))
+        assertEquals("Marta Gil", rows[1][3]); assertEquals("EMPRESA UNO", rows[1][6])
+    }
+}

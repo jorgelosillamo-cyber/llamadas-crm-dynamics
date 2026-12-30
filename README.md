@@ -21,6 +21,13 @@ exportado de Microsoft Dynamics 365 y genera un Excel de actividades
    en el teléfono se pueden crear (desmarcados por defecto). No se borra nada y antes
    se guarda una copia `.vcf` de los contactos modificados.
 
+7. **Resumen por voz al colgar**: actívalo y, al terminar una llamada con un contacto o
+   cliente del CRM, se abre una pantalla para dictar el resumen (o llega una notificación
+   si no se da el permiso «Mostrar sobre otras apps»). El texto va a la *Descripción*.
+
+También se puede importar el Excel de **Clientes** (empresas) para reconocer sus teléfonos:
+la llamada sale con la empresa en *Llamada a* y *Referente a*.
+
 Los números se comparan sin espacios ni prefijo +34/0034. Si un número lo comparten
 varios contactos del CRM (centralita), ese contacto del teléfono no se toca.
 

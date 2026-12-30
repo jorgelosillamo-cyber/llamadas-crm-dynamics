@@ -29,7 +29,10 @@ object ActivityBuilder {
             durationMinutes = minutes,
             start = call.start,
             end = call.start.plusSeconds(call.durationSeconds.coerceAtLeast(0)),
-            description = "$desc. Duración: ${formatDuration(call.durationSeconds)}. Registrada desde el móvil.",
+            description = listOfNotNull(
+                call.note?.trim()?.takeIf { it.isNotEmpty() },
+                "$desc. Duración: ${formatDuration(call.durationSeconds)}. Registrada desde el móvil.",
+            ).joinToString("\n\n"),
             contact = contact,
         )
     }

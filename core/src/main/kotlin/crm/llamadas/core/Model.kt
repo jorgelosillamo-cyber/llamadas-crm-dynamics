@@ -14,6 +14,8 @@ data class Contact(
     val jobTitle: String? = null,
     /** Nombre de la columna de cada teléfono ("Teléfono móvil", "Teléfono del trabajo"…), en el mismo orden que phones. */
     val phoneLabels: List<String> = emptyList(),
+    /** true si es un Cliente (empresa) y no un Contacto (persona). */
+    val isCompany: Boolean = false,
 )
 
 enum class CallType { INCOMING, OUTGOING, MISSED, REJECTED, OTHER }
@@ -24,6 +26,8 @@ data class CallRecord(
     val start: LocalDateTime,
     val durationSeconds: Long,
     val source: String = "Teléfono",
+    /** Resumen dictado al terminar la llamada. */
+    val note: String? = null,
 )
 
 /** Una fila del Excel de actividades. */
