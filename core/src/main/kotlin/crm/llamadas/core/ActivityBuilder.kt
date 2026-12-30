@@ -74,7 +74,7 @@ object DynamicsPhoneCallSheet {
                 a.subject.take(200),
                 a.contact.company?.takeIf { it.isNotBlank() } ?: a.contact.fullName,
                 "Normal",
-                a.start,
+                a.end,
                 author.ifBlank { null },
                 a.start,
                 a.description.take(3700),
@@ -116,6 +116,58 @@ object DynamicsConversationSheet {
                 a.end,
                 a.description.take(2000),
                 owner.ifBlank { null },
+            )
+        }
+}
+
+/**
+ * Un solo Excel con llamadas y conversaciones de WhatsApp: todas las columnas de las dos
+ * plantillas de Jorge, el tipo de actividad en cada fila y en blanco lo que no aplica.
+ * "Fecha de vencimiento" es el momento en que terminó la llamada o la conversación.
+ */
+object DynamicsActivitiesSheet {
+    const val CALL = "Llamada de teléfono"
+    const val CONVERSATION = "Conversación"
+
+    val headers = listOf(
+        "(No modificar) Actividad",
+        "(No modificar) Suma de comprobación de fila",
+        "(No modificar) Última actualización",
+        "Tipo de actividad",
+        "Asunto",
+        "Referente a",
+        "Llamada a",
+        "Número de teléfono",
+        "Prioridad",
+        "Fecha de inicio",
+        "Comienzo real",
+        "Fecha de vencimiento",
+        "Duración",
+        "Descripción",
+        "Propietario",
+        "Autor",
+    )
+
+    /** isConversation decide el tipo de cada fila. */
+    fun rows(activities: List<PhoneCallActivity>, owner: String = "", isConversation: (PhoneCallActivity) -> Boolean): List<List<Any?>> =
+        activities.sortedBy { it.start }.map { a ->
+            val conv = isConversation(a)
+            val who = owner.ifBlank { null }
+            listOf(
+                null, null, null,
+                if (conv) CONVERSATION else CALL,
+                a.subject.take(if (conv) 400 else 200),
+                a.contact.company?.takeIf { it.isNotBlank() } ?: a.contact.fullName,
+                if (conv) null else a.contact.fullName,
+                if (conv) null else a.phoneNumber,
+                "Normal",
+                a.start,
+                if (conv) null else a.start,
+                a.end,
+                if (conv) null else a.durationMinutes,
+                a.description.take(if (conv) 2000 else 3700),
+                who,
+                who,
             )
         }
 }

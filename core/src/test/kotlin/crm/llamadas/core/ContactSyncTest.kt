@@ -114,3 +114,20 @@ class ConversationSheetTest {
         assertEquals("Jorge", rows[0][10])
     }
 }
+
+class CombinedSheetTest {
+    @Test fun callsAndConversationsTogether() {
+        val c = Contact("Marta Gil", listOf("600000001"), company = "EMPRESA UNO")
+        val t = java.time.LocalDateTime.of(2026, 12, 30, 9, 0)
+        val call = ActivityBuilder.toActivity(CallRecord("600000001", CallType.OUTGOING, t, 150), c)
+        val chat = WhatsAppChatParser.toActivities(
+            WhatsAppChatParser.parse("30/12/26, 10:00 - Marta Gil: Hola\n30/12/26, 10:20 - Yo: Buenas"), c, "Marta Gil").single()
+        val rows = DynamicsActivitiesSheet.rows(listOf(chat, call), "Jorge") { it === chat }
+        assertEquals(16, rows[0].size)
+        assertEquals("Llamada de teléfono", rows[0][3]); assertEquals("Conversación", rows[1][3])
+        assertEquals(t.plusSeconds(150), rows[0][11])          // vencimiento = fin de la llamada
+        assertEquals(3L, rows[0][12])
+        assertEquals(null, rows[1][6]); assertEquals(null, rows[1][12])
+        assertEquals(t.plusHours(1).plusMinutes(20), rows[1][11])
+    }
+}
