@@ -30,19 +30,19 @@ class UiKit(private val ctx: Context) {
         background = ContextCompat.getDrawable(ctx, R.drawable.header_bg)
         setPadding(dp(20), dp(20), dp(20), dp(26))
         addView(ImageView(ctx).apply {
-            setImageResource(R.drawable.logo_full)
-        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+            setImageResource(R.drawable.logo_mark)
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
         addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), 0, 0, 0)
             addView(TextView(ctx).apply {
-                text = "Llamadas CRM"
+                text = "NexCRM Bridge"
                 textSize = 24f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(0xFFFFFFFF.toInt())
             })
             addView(TextView(ctx).apply {
-                text = "Tus llamadas y chats, listos para Dynamics 365"
+                text = "Llamadas y chats a Dynamics 365 · ibernex"
                 textSize = 14f
                 setTextColor(0xCCFFFFFF.toInt())
             })

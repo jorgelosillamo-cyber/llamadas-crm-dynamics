@@ -1,4 +1,4 @@
-# Llamadas CRM
+# NexCRM Bridge (Ibernex)
 
 App Android que lee el registro de llamadas, las cruza con un Excel de contactos
 exportado de Microsoft Dynamics 365 y genera un Excel de actividades
@@ -11,7 +11,7 @@ exportado de Microsoft Dynamics 365 y genera un Excel de actividades
    (Teléfono del trabajo, Teléfono móvil…) y el nombre.
 3. Elige desde qué fecha y qué tipos de llamada (salientes, entrantes, perdidas).
 4. Opcional: en WhatsApp, abre un chat › Más › **Exportar chat** › Sin archivos y
-   compártelo con *Llamadas CRM*. Se crea una actividad por día de conversación.
+   compártelo con *NexCRM Bridge*. Se crea una actividad por día de conversación.
    Se pueden elegir o compartir hasta 30 chats de golpe.
 5. **Generar Excel de actividades** y súbelo en Dynamics: Configuración ›
    Administración de datos › Importaciones › Importar datos, tipo de registro *Llamada de teléfono*.

@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_blue">#1F4E9C</color>
-    <color name="brand_blue_dark">#123672</color>
-    <color name="brand_teal">#12A594</color>
-    <color name="brand_teal_light">#D5F2EE</color>
-    <color name="brand_blue_light">#DCE6F7</color>
-    <color name="bg">#F3F6FB</color>
+    <!-- Colores de Ibernex -->
+    <color name="brand_navy">#00133B</color>
+    <color name="brand_navy_2">#0A2A6B</color>
+    <color name="brand_orange">#FEA30B</color>
+    <color name="brand_orange_dark">#B86F00</color>
+    <color name="brand_orange_light">#FFF0D6</color>
+    <color name="brand_navy_light">#E3E8F3</color>
+    <!-- Nombres usados por el resto de la app -->
+    <color name="brand_blue">@color/brand_navy</color>
+    <color name="brand_blue_dark">@color/brand_navy</color>
+    <color name="brand_blue_light">@color/brand_navy_light</color>
+    <color name="brand_teal">@color/brand_orange_dark</color>
+    <color name="brand_teal_light">@color/brand_orange_light</color>
+    <color name="bg">#F4F5F8</color>
     <color name="card">#FFFFFF</color>
-    <color name="text">#1B2433</color>
-    <color name="text_soft">#5A6578</color>
-    <color name="whatsapp">#25D366</color>
+    <color name="text">#0E1A33</color>
+    <color name="text_soft">#5B6476</color>
 </resources>

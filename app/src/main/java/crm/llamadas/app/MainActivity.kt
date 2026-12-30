@@ -107,7 +107,9 @@ class MainActivity : AppCompatActivity() {
     ) { uri -> uri?.let { saveTo(it) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        // Logo en pantalla un momento al abrir la app
+        val openedAt = System.currentTimeMillis()
+        installSplashScreen().setKeepOnScreenCondition { System.currentTimeMillis() - openedAt < 700 }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         buildUi()
@@ -166,7 +168,7 @@ class MainActivity : AppCompatActivity() {
         // 3. WhatsApp
         val s3 = ui.section(root, R.drawable.ic_chat, "Paso 3 · opcional", "Chats de WhatsApp", R.color.brand_teal)
         waInfo = ui.text(s3, "En WhatsApp: abre el chat › Más › Exportar chat › Sin archivos, y compártelo con " +
-            "Llamadas CRM. También puedes elegir varios a la vez (hasta $MAX_CHATS).")
+            "NexCRM Bridge. También puedes elegir varios a la vez (hasta $MAX_CHATS).")
         ui.button(s3, "Añadir chats exportados", R.drawable.ic_chat, primary = false) {
             pickChat.launch(arrayOf("text/plain", "application/zip", "*/*"))
         }
