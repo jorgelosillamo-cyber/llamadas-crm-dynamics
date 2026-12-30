@@ -42,5 +42,5 @@ Comienzo real · Descripción · Fecha de inicio · Tipo de actividad · Duraci�
 ## Compilar
 
 El APK lo compila GitHub Actions en cada push (pestaña *Actions* › artefacto
-`LlamadasCRM-apk`). En local: `./gradlew :app:assembleRelease` con Android SDK.
+`NexCRM-Bridge-apk`). En local: `./gradlew :app:assembleRelease` con Android SDK.
 Los tests de la lógica (`core/`) se ejecutan con `./gradlew :core:test`.
