@@ -97,6 +97,7 @@ class WhatsAppTest {
     @Test fun parsesExportAndGroupsByDay() {
         val msgs = WhatsAppChatParser.parse(chat)
         assertEquals(3, msgs.size)
+        assertEquals("Hola", WhatsAppChatParser.parse("10/12/26, 9:00 - Ana: Hola\n10/12/26, 9:01 - Ana cambió su número de teléfono").single().text)
         assertEquals("Sí, por favor\nque sea antes del viernes", msgs[1].text)
         val name = WhatsAppChatParser.nameFromFileName("Chat de WhatsApp con Ana López.txt")
         assertEquals("Ana López", name)

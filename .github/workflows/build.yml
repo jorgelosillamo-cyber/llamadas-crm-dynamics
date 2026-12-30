@@ -27,14 +27,17 @@ jobs:
         run: ./gradlew :app:assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: NexCRM-Bridge-apk
+          name: NexCRM-Bridge-apk-${{ github.run_number }}
           path: app/build/outputs/apk/release/*.apk
       - name: Publicar APK (descarga directa)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk NexCRM-Bridge.apk
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          APK="NexCRM-Bridge-v${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
           gh release delete ultima --yes --cleanup-tag || true
-          gh release create ultima NexCRM-Bridge.apk --title "Última versión (compilación ${{ github.run_number }})" \
-            --notes "APK compilado automáticamente desde ${{ github.sha }}" --target ${{ github.sha }}
+          gh release delete "v${VERSION}" --yes --cleanup-tag || true
+          gh release create "v${VERSION}" "$APK" --latest --title "NexCRM Bridge ${VERSION}" \
+            --notes "Compilación ${{ github.run_number }} desde ${{ github.sha }}" --target ${{ github.sha }}

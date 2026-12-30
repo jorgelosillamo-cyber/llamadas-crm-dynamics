@@ -18,11 +18,15 @@ object WhatsAppChatParser {
         """^‎?\[?(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([aApP]\.?\s?[mM]\.?)?\]?\s*(?:-\s*)?([^:]+?):\s(.*)$"""
     )
 
+    private val systemLine = Regex("""^\u200E?\[?\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4},?\s+\d{1,2}:\d{2}""")
+
     fun parse(text: String): List<Message> {
         val out = ArrayList<Message>()
         for (raw in text.removePrefix("﻿").lines()) {
             val l = raw.replace(' ', ' ').replace(' ', ' ')
             val m = line.find(l)
+            // Línea de sistema con fecha pero sin remitente ("… cambió el asunto", cifrado…): se ignora
+            if (m == null && systemLine.containsMatchIn(l)) continue
             if (m == null) {
                 // Continuación de un mensaje de varias líneas
                 if (out.isNotEmpty() && l.isNotBlank()) {

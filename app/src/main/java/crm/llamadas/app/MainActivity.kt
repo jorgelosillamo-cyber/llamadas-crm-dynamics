@@ -56,6 +56,8 @@ class MainActivity : AppCompatActivity() {
     private val notes by lazy { NotesStore(this) }
 
     private var contacts: List<Contact> = emptyList()
+    /** Contactos y clientes (empresas) juntos. */
+    private var allCrm: List<Contact> = emptyList()
     private var matcher = ContactMatcher(emptyList())
     private val whatsAppActivities = mutableListOf<PhoneCallActivity>()
     private var lastGenerated: List<PhoneCallActivity> = emptyList()
@@ -110,7 +112,7 @@ class MainActivity : AppCompatActivity() {
     ) { uri -> if (uri != null) saveTo(uri) else if (lastChats.isNotEmpty()) askSaveChats() }
     private val saveChatsExcel = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    ) { uri -> if (uri != null) saveChatsTo(uri) }
+    ) { uri -> if (uri != null) saveChatsTo(uri) else if (lastGenerated.isNotEmpty()) finishExport() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Logo en pantalla un momento al abrir la app
@@ -313,7 +315,8 @@ class MainActivity : AppCompatActivity() {
         val c = store.load(CrmStore.Kind.CONTACTS)
         val e = store.load(CrmStore.Kind.COMPANIES)
         contacts = c.list
-        matcher = ContactMatcher(c.list + e.list)
+        allCrm = c.list + e.list
+        matcher = ContactMatcher(allCrm)
         contactsInfo.text = describe(c, CrmStore.Kind.CONTACTS,
             "Sin contactos. En Dynamics: Contactos › Exportar a Excel, e impórtalo aquí.")
         companiesInfo.text = describe(e, CrmStore.Kind.COMPANIES,
@@ -409,7 +412,7 @@ class MainActivity : AppCompatActivity() {
     private class PendingChat(val messages: List<WhatsAppChatParser.Message>, val senders: List<String>, val chatName: String?)
 
     private fun importChatTexts(texts: List<Pair<String, String>>, unreadable: Int = 0) {
-        if (contacts.isEmpty()) { toast("Importa primero el Excel de contactos"); return }
+        if (allCrm.isEmpty()) { toast("Importa primero el Excel de contactos o de clientes"); return }
         var failed = unreadable
         val added = ArrayList<String>()
         var days = 0
@@ -419,7 +422,7 @@ class MainActivity : AppCompatActivity() {
             if (messages.isEmpty()) { failed++; continue }
             val chatName = WhatsAppChatParser.nameFromFileName(fileName)
             val senders = messages.map { it.sender }.distinct()
-            val found = WhatsAppChatParser.findContact(listOfNotNull(chatName) + senders, contacts, matcher)
+            val found = WhatsAppChatParser.findContact(listOfNotNull(chatName) + senders, allCrm, matcher)
             if (found != null) {
                 val sender = senders.firstOrNull { matcher.find(it) == found || it.equals(found.fullName, true) }
                     ?: WhatsAppChatParser.guessContactSender(messages, chatName) ?: senders.first()
@@ -446,11 +449,13 @@ class MainActivity : AppCompatActivity() {
     /** Pregunta el contacto de los chats no reconocidos, de uno en uno. */
     private fun askNext(queue: MutableList<PendingChat>) {
         val chat = queue.removeFirstOrNull() ?: return
-        val sorted = contacts.sortedBy { it.fullName.lowercase() }
+        val sorted = allCrm.sortedBy { it.fullName.lowercase() }
         val left = if (queue.isNotEmpty()) " (quedan ${queue.size})" else ""
         AlertDialog.Builder(this)
             .setTitle("¿Qué contacto es \"${chat.chatName ?: chat.senders.joinToString(" / ")}\"?$left")
-            .setItems(sorted.map { it.fullName + (it.company?.let { c -> " · $c" } ?: "") }.toTypedArray()) { _, i ->
+            .setItems(sorted.map { c ->
+                if (c.isCompany) "${c.fullName} (empresa)" else c.fullName + (c.company?.let { " · $it" } ?: "")
+            }.toTypedArray()) { _, i ->
                 val contact = sorted[i]
                 if (chat.senders.size <= 1) {
                     addWhatsApp(chat.messages, contact, chat.senders.firstOrNull() ?: "")
@@ -484,7 +489,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- Registro de llamadas y Excel ----------
 
     private fun generateWithPermission() {
-        if (contacts.isEmpty()) { toast("Importa primero el Excel de contactos"); return }
+        if (allCrm.isEmpty()) { toast("Importa primero el Excel de contactos o de clientes"); return }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
             generate()
         } else {
@@ -539,7 +544,7 @@ class MainActivity : AppCompatActivity() {
         lastChats = whatsAppActivities.sortedBy { it.start }
         output.visibility = android.view.View.VISIBLE
         if (lastGenerated.isEmpty() && lastChats.isEmpty()) {
-            output.text = "Desde el ${since.format(dayFmt)} hay ${calls.size} llamadas, pero ninguna coincide con tus contactos."
+            output.text = "${sinceButton.text.toString().substringBefore(" (tocar")}: ${calls.size} llamadas, pero ninguna coincide con tus contactos ni clientes."
             return
         }
         val f = DateTimeFormatter.ofPattern("dd/MM HH:mm")
@@ -580,6 +585,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun saveChatsTo(uri: Uri) {
+        if (lastChats.isEmpty()) { toast("Vuelve a pulsar «Generar Excel»"); return }
         try {
             contentResolver.openOutputStream(uri)!!.use { writeChatsXlsx(it) }
         } catch (e: Exception) {
@@ -591,6 +597,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun saveTo(uri: Uri) {
+        if (lastGenerated.isEmpty()) { toast("Vuelve a pulsar «Generar Excel»"); return }
         try {
             contentResolver.openOutputStream(uri)!!.use { writeXlsx(it) }
         } catch (e: Exception) {

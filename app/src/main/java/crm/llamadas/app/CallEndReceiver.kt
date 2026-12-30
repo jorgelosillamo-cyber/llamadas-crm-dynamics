@@ -58,6 +58,9 @@ class CallEndReceiver : BroadcastReceiver() {
         val type = call[3] as Int
         if (System.currentTimeMillis() - (date + duration * 1000) > 5 * 60_000) return // no es la que acaba de terminar
         if (NotesStore(context).get(date) != null) return
+        // Llamadas perdidas, rechazadas o sin hablar: no hay nada que resumir
+        if (duration <= 0 || type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE ||
+            type == CallLog.Calls.BLOCKED_TYPE || type == CallLog.Calls.VOICEMAIL_TYPE) return
 
         val who = CrmStore(context).matcher().find(number)
         if (who == null && !askAlways) return
