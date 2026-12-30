@@ -75,6 +75,10 @@ class MainActivity : AppCompatActivity() {
     private val requestCallLog = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) generate() else toast("Sin permiso para leer el registro de llamadas")
     }
+    private val syncUi by lazy { ContactSyncUi(this) { contacts } }
+    private val requestContacts = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.values.all { it }) syncUi.start() else toast("Sin permiso para leer y modificar los contactos")
+    }
     private val saveExcel = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     ) { uri -> uri?.let { saveTo(it) } }
@@ -139,6 +143,16 @@ class MainActivity : AppCompatActivity() {
         button("Generar Excel de actividades") { generateWithPermission() }
         button("Compartir último Excel") { shareLast() }
         output = TextView(this).apply { setTextIsSelectable(true) }.also { root.addView(it) }
+
+        title("5. Agenda del teléfono")
+        TextView(this).apply {
+            text = "Compara los contactos del CRM con los del teléfono. Donde no coincidan manda el CRM " +
+                "(nombre, empresa, cargo) y se añaden los teléfonos y correos que falten. No se borra nada " +
+                "y antes de cambiar se guarda una copia."
+        }.also { root.addView(it) }
+        button("Comparar con la agenda y actualizar") {
+            requestContacts.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
+        }
 
         setContentView(ScrollView(this).apply { addView(root) })
     }

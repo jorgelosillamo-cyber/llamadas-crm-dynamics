@@ -35,13 +35,15 @@ object ContactsParser {
             ?: if (last == null) col("name", "nombre") else null
         val email = colContains("correo electronico", "email", "e-mail", "correo")
         val company = col("nombre de la cuenta", "cuenta", "empresa", "compania", "company name", "account name", "company")
+        val title = col("puesto", "cargo", "puesto de trabajo", "job title", "title")
         val id = header.indexOfFirst { it.startsWith("(no modificar)") && (it.endsWith("contacto") || it.endsWith("contact")) }
             .takeIf { it >= 0 }
 
         val contacts = rows.drop(headerIdx + 1).mapNotNull { r ->
             fun cell(i: Int?) = i?.let { r.getOrNull(it) }?.trim().orEmpty()
             val name = cell(fullName).ifEmpty { listOf(cell(first), cell(last)).filter { it.isNotEmpty() }.joinToString(" ") }
-            val phones = phoneCols.map { cell(it) }.filter { it.isNotEmpty() }
+            val phoneCells = phoneCols.map { rows[headerIdx][it] to cell(it) }.filter { it.second.isNotEmpty() }
+            val phones = phoneCells.map { it.second }
             if (phones.isEmpty()) return@mapNotNull null
             Contact(
                 fullName = name.ifEmpty { phones.first() },
@@ -49,6 +51,10 @@ object ContactsParser {
                 email = cell(email).ifEmpty { null },
                 company = cell(company).ifEmpty { null },
                 crmId = cell(id).ifEmpty { null },
+                firstName = cell(first).ifEmpty { null },
+                lastName = cell(last).ifEmpty { null },
+                jobTitle = cell(title).ifEmpty { null },
+                phoneLabels = phoneCells.map { it.first },
             )
         }
         return Result(contacts, fullName?.let { rows[headerIdx][it] }, phoneCols.map { rows[headerIdx][it] })

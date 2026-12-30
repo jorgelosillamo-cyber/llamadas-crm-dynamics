@@ -15,7 +15,14 @@ exportado de Microsoft Dynamics 365 y genera un Excel de actividades
 5. **Generar Excel de actividades** y súbelo en Dynamics: Configuración ›
    Administración de datos › Importaciones › Importar datos, tipo de registro *Llamada de teléfono*.
 
-Los números se comparan sin espacios ni prefijo +34/0034.
+6. **Comparar con la agenda y actualizar**: coteja los contactos del CRM con los del
+   teléfono (por número y correo). El CRM manda: se corrigen nombre, empresa y cargo,
+   y se añaden los teléfonos y correos que falten. Los contactos del CRM que no estén
+   en el teléfono se pueden crear (desmarcados por defecto). No se borra nada y antes
+   se guarda una copia `.vcf` de los contactos modificados.
+
+Los números se comparan sin espacios ni prefijo +34/0034. Si un número lo comparten
+varios contactos del CRM (centralita), ese contacto del teléfono no se toca.
 
 ## Columnas del Excel
 

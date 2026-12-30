@@ -9,6 +9,11 @@ data class Contact(
     val company: String? = null,
     /** GUID de Dynamics de la columna oculta "(No modificar) Contacto", si viene en el Excel. */
     val crmId: String? = null,
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val jobTitle: String? = null,
+    /** Nombre de la columna de cada teléfono ("Teléfono móvil", "Teléfono del trabajo"…), en el mismo orden que phones. */
+    val phoneLabels: List<String> = emptyList(),
 )
 
 enum class CallType { INCOMING, OUTGOING, MISSED, REJECTED, OTHER }
