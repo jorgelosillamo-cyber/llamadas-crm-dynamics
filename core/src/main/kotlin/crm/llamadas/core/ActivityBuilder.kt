@@ -84,3 +84,38 @@ object DynamicsPhoneCallSheet {
             )
         }
 }
+
+/**
+ * Excel de chats de WhatsApp con las columnas de la vista "Mis actividades" de Dynamics,
+ * con Tipo de actividad "Conversación".
+ */
+object DynamicsConversationSheet {
+    val headers = listOf(
+        "(No modificar) Actividad",
+        "(No modificar) Suma de comprobación de fila",
+        "(No modificar) Última actualización",
+        "Tipo de actividad",
+        "Asunto",
+        "Referente a",
+        "Prioridad",
+        "Fecha de inicio",
+        "Fecha de vencimiento",
+        "Descripción",
+        "Propietario",
+    )
+
+    fun rows(activities: List<PhoneCallActivity>, owner: String = ""): List<List<Any?>> =
+        activities.map { a ->
+            listOf(
+                null, null, null,
+                "Conversación",
+                a.subject.take(400),
+                a.contact.company?.takeIf { it.isNotBlank() } ?: a.contact.fullName,
+                "Normal",
+                a.start,
+                a.end,
+                a.description.take(2000),
+                owner.ifBlank { null },
+            )
+        }
+}

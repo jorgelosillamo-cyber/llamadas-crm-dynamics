@@ -83,7 +83,7 @@ object WhatsAppChatParser {
                 durationMinutes = 0,
                 start = first.time,
                 end = msgs.last().time,
-                description = (header + transcript).let { if (it.length > 1900) it.take(1890) + "\n[...]" else it },
+                description = (header + transcript).let { if (it.length > 2000) it.take(1990) + "\n[...]" else it },
                 contact = contact,
             )
         }

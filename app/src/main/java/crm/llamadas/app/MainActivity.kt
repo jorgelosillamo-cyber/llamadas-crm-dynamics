@@ -31,6 +31,7 @@ import crm.llamadas.core.Contact
 import crm.llamadas.core.ContactMatcher
 import crm.llamadas.core.ContactsParser
 import crm.llamadas.core.CsvReader
+import crm.llamadas.core.DynamicsConversationSheet
 import crm.llamadas.core.DynamicsPhoneCallSheet
 import crm.llamadas.core.PhoneCallActivity
 import crm.llamadas.core.WhatsAppChatParser
@@ -57,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var matcher = ContactMatcher(emptyList())
     private val whatsAppActivities = mutableListOf<PhoneCallActivity>()
     private var lastGenerated: List<PhoneCallActivity> = emptyList()
+    private var lastChats: List<PhoneCallActivity> = emptyList()
 
     private lateinit var contactsInfo: TextView
     private lateinit var companiesInfo: TextView
@@ -105,6 +107,9 @@ class MainActivity : AppCompatActivity() {
     private val saveExcel = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     ) { uri -> uri?.let { saveTo(it) } }
+    private val saveChatsExcel = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri -> if (uri != null) saveChatsTo(uri) else finishExport() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Logo en pantalla un momento al abrir la app
@@ -188,7 +193,7 @@ class MainActivity : AppCompatActivity() {
         authorLayout.addView(authorField)
         s4.addView(authorLayout, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = ui.dp(14) })
-        ui.button(s4, "Generar Excel de actividades", R.drawable.ic_table) { generateWithPermission() }
+        ui.button(s4, "Generar Excel para Dynamics", R.drawable.ic_table) { generateWithPermission() }
         ui.button(s4, "Compartir último Excel", R.drawable.ic_share, primary = false) { shareLast() }
         output = ui.resultBox(s4).apply { setTextIsSelectable(true) }
 
@@ -228,7 +233,15 @@ class MainActivity : AppCompatActivity() {
             clipToPadding = false
             isFillViewport = true
         }
-        setContentView(scroll)
+        // Franja fija bajo la barra de estado para que el contenido no se vea detrás al desplazarse
+        val scrim = android.view.View(this).apply {
+            setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@MainActivity, R.color.brand_navy))
+        }
+        val frame = android.widget.FrameLayout(this).apply {
+            addView(scroll)
+            addView(scrim, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
+        }
+        setContentView(frame)
 
         // La app se dibuja de borde a borde: la cabecera queda bajo la barra de estado
         // y se deja hueco abajo para los botones de Android.
@@ -239,6 +252,7 @@ class MainActivity : AppCompatActivity() {
             )
             val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
             header.setPadding(header.paddingLeft, headerTop + bars.top, header.paddingRight, header.paddingBottom)
+            scrim.layoutParams = scrim.layoutParams.apply { height = bars.top }
             v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime.bottom))
             insets
         }
@@ -514,64 +528,102 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun stamp() = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm"))
+
     private fun generate() {
         val calls = try { readCalls() } catch (e: SecurityException) {
             toast("Sin permiso para leer el registro de llamadas"); return
         }
-        val callActs = ActivityBuilder.build(calls, matcher)
-        lastGenerated = (callActs + whatsAppActivities).sortedBy { it.start }
-        if (lastGenerated.isEmpty()) {
-            output.visibility = android.view.View.VISIBLE
+        lastGenerated = ActivityBuilder.build(calls, matcher)
+        lastChats = whatsAppActivities.sortedBy { it.start }
+        output.visibility = android.view.View.VISIBLE
+        if (lastGenerated.isEmpty() && lastChats.isEmpty()) {
             output.text = "Desde el ${since.format(dayFmt)} hay ${calls.size} llamadas, pero ninguna coincide con tus contactos."
             return
         }
         val f = DateTimeFormatter.ofPattern("dd/MM HH:mm")
-        output.visibility = android.view.View.VISIBLE
-        output.text = "${calls.size} llamadas revisadas, ${callActs.size} coinciden con contactos" +
-            (if (whatsAppActivities.isNotEmpty()) " + ${whatsAppActivities.size} conversaciones de WhatsApp" else "") +
-            ".\n\n" + lastGenerated.take(50).joinToString("\n") { "${it.start.format(f)}  ${it.subject}" } +
-            (if (lastGenerated.size > 50) "\n…" else "")
-        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm"))
-        saveExcel.launch("actividades_llamadas_$stamp.xlsx")
+        output.text = "${calls.size} llamadas revisadas, ${lastGenerated.size} coinciden con el CRM" +
+            (if (lastChats.isNotEmpty()) ".\n${lastChats.size} conversaciones de WhatsApp (van en un Excel aparte)" else "") +
+            ".\n\n" + (lastGenerated + lastChats).sortedBy { it.start }.take(50)
+                .joinToString("\n") { "${it.start.format(f)}  ${it.subject}" } +
+            (if (lastGenerated.size + lastChats.size > 50) "\n…" else "")
+        if (lastGenerated.isNotEmpty()) saveExcel.launch("llamadas_${stamp()}.xlsx")
+        else saveChatsExcel.launch("conversaciones_whatsapp_${stamp()}.xlsx")
+    }
+
+    private fun author(): String {
+        val a = authorField.text.toString().trim()
+        prefs.edit().putString("autor", a).apply()
+        return a
     }
 
     private fun writeXlsx(out: java.io.OutputStream) {
-        val author = authorField.text.toString().trim()
-        prefs.edit().putString("autor", author).apply()
-        XlsxWriter.write(out, "Mis llamadas de teléfono", DynamicsPhoneCallSheet.headers, DynamicsPhoneCallSheet.rows(lastGenerated, author))
+        XlsxWriter.write(out, "Mis llamadas de teléfono", DynamicsPhoneCallSheet.headers, DynamicsPhoneCallSheet.rows(lastGenerated, author()))
+    }
+
+    private fun writeChatsXlsx(out: java.io.OutputStream) {
+        XlsxWriter.write(out, "Mis actividades", DynamicsConversationSheet.headers, DynamicsConversationSheet.rows(lastChats, author()))
     }
 
     private fun saveTo(uri: Uri) {
         try {
             contentResolver.openOutputStream(uri)!!.use { writeXlsx(it) }
-            val now = System.currentTimeMillis()
-            prefs.edit().putLong("lastExport", now).apply()
-            whatsAppActivities.clear()
-            waInfo.text = "Chats incluidos en el Excel guardado."
-            AlertDialog.Builder(this)
-                .setTitle("Excel guardado")
-                .setMessage("${lastGenerated.size} actividades. La próxima vez se exportará desde este momento para no duplicar.")
-                .setPositiveButton("Compartir") { _, _ -> shareLast() }
-                .setNegativeButton("Cerrar", null)
-                .show()
-            since = LocalDate.now()
-            sinceExact = now
-            updateSince()
         } catch (e: Exception) {
-            toast("Error al guardar: ${e.message}")
+            toast("Error al guardar: ${e.message}"); return
+        }
+        if (lastChats.isNotEmpty()) {
+            toast("Ahora guarda el Excel de conversaciones de WhatsApp")
+            saveChatsExcel.launch("conversaciones_whatsapp_${stamp()}.xlsx")
+        } else {
+            finishExport()
         }
     }
 
+    private fun saveChatsTo(uri: Uri) {
+        try {
+            contentResolver.openOutputStream(uri)!!.use { writeChatsXlsx(it) }
+            whatsAppActivities.clear()
+            waInfo.text = "Chats incluidos en el Excel de conversaciones guardado."
+        } catch (e: Exception) {
+            toast("Error al guardar: ${e.message}")
+        }
+        finishExport()
+    }
+
+    private fun finishExport() {
+        val now = System.currentTimeMillis()
+        prefs.edit().putLong("lastExport", now).apply()
+        val parts = listOfNotNull(
+            if (lastGenerated.isNotEmpty()) "${lastGenerated.size} llamadas" else null,
+            if (lastChats.isNotEmpty()) "${lastChats.size} conversaciones de WhatsApp" else null,
+        ).joinToString(" y ")
+        AlertDialog.Builder(this)
+            .setTitle("Excel guardado")
+            .setMessage("$parts. La próxima vez se exportará desde este momento para no duplicar.")
+            .setPositiveButton("Compartir") { _, _ -> shareLast() }
+            .setNegativeButton("Cerrar", null)
+            .show()
+        since = LocalDate.now()
+        sinceExact = now
+        updateSince()
+    }
+
     private fun shareLast() {
-        if (lastGenerated.isEmpty()) { toast("Genera primero el Excel"); return }
+        if (lastGenerated.isEmpty() && lastChats.isEmpty()) { toast("Genera primero el Excel"); return }
         val dir = File(cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "actividades_llamadas.xlsx")
-        file.outputStream().use { writeXlsx(it) }
-        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-            type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }, "Enviar Excel"))
+        val uris = ArrayList<Uri>()
+        if (lastGenerated.isNotEmpty()) {
+            val f = File(dir, "llamadas.xlsx").also { file -> file.outputStream().use { writeXlsx(it) } }
+            uris.add(FileProvider.getUriForFile(this, "$packageName.files", f))
+        }
+        if (lastChats.isNotEmpty()) {
+            val f = File(dir, "conversaciones_whatsapp.xlsx").also { file -> file.outputStream().use { writeChatsXlsx(it) } }
+            uris.add(FileProvider.getUriForFile(this, "$packageName.files", f))
+        }
+        val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+            else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        send.type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, "Enviar Excel"))
     }
 }

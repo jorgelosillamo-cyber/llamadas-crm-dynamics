@@ -101,3 +101,16 @@ class CompaniesAndNotesTest {
         assertEquals("Marta Gil", rows[1][3]); assertEquals("EMPRESA UNO", rows[1][6])
     }
 }
+
+class ConversationSheetTest {
+    @Test fun conversationRows() {
+        val c = Contact("Marta Gil", listOf("600000001"), company = "EMPRESA UNO")
+        val msgs = WhatsAppChatParser.parse("30/12/26, 9:00 - Marta Gil: Hola\n30/12/26, 9:05 - Yo: Buenas")
+        val rows = DynamicsConversationSheet.rows(WhatsAppChatParser.toActivities(msgs, c, "Marta Gil"), "Jorge")
+        assertEquals(11, rows[0].size)
+        assertEquals("Conversación", rows[0][3])
+        assertEquals("EMPRESA UNO", rows[0][5])
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 30, 9, 5), rows[0][8])
+        assertEquals("Jorge", rows[0][10])
+    }
+}
