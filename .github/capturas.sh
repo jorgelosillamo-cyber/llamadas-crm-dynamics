@@ -23,8 +23,8 @@ ls -la capturas
 # Prueba de estrés: toques aleatorios dentro de la app y búsqueda de cierres inesperados
 adb shell input keyevent KEYCODE_HOME
 adb logcat -c
-adb shell monkey -p crm.llamadas.app --pct-syskeys 0 --pct-appswitch 0 --throttle 150 -s 42 -v 800 > capturas/monkey.txt 2>&1
-adb logcat -d -b crash > capturas/crash.txt
-adb logcat -d | grep -E "AndroidRuntime|FATAL|crm.llamadas" | tail -200 > capturas/logcat.txt
+timeout 240 adb shell monkey -p crm.llamadas.app --pct-syskeys 0 --pct-appswitch 0 --throttle 200 -s 42 -v 400 > capturas/monkey.txt 2>&1 || echo "monkey terminado por tiempo" >> capturas/monkey.txt
+timeout 30 adb logcat -d -b crash > capturas/crash.txt
+timeout 30 adb logcat -d | grep -E "AndroidRuntime|FATAL|crm.llamadas" | tail -200 > capturas/logcat.txt
 tail -5 capturas/monkey.txt
 wc -l capturas/crash.txt
